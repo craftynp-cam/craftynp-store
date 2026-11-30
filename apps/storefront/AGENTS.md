@@ -927,6 +927,10 @@ category handle for nothing.
   stays medusa-free so client components can value-import it. Its maps are
   `satisfies Record<OrderStatus, …>`, so a new status is a compile error rather
   than a blank label — that is why they carry no test of their own.
+- **An all-digital order (`order.isDigital`) shows no shipping address,
+  shipping-window note or tracking card**, and its delivery card says the items
+  are sent by email. The shipping step needs no change for it: the one
+  `no_shipping` rate renders at `$0.00` through the same single-rate view.
 - **`OrderTrackingCard` must never build a tracking URL itself.**
   `carrierTrackingUrl` in `@craftynp/types` returns `null` for a carrier it has
   no template for, and the card falls back to the bare number. Guessing a URL is

@@ -429,6 +429,32 @@ plan, so those paths share one counter per client (see
   within `withinShippingTolerance` of the quoted amount, so an owner raising
   the rate mid-checkout blocks that cart rather than silently overcharging it.
   A token for any other service code is refused.
+- **An all-digital cart pays no shipping (CNP-108).** A product is digital
+  when `metadata.digital` is `"true"` (`isDigitalProduct` in `@craftynp/types`;
+  anything else, or no product at all, is physical), written by the Shipping
+  widget in `src/admin/widgets/product-digital.tsx`, which re-reads and
+  spreads the metadata like every other metadata widget. `/store/shipping-rates`
+  reads each variant's `product.metadata` and answers one `no_shipping` rate at
+  `$0` only when every item is digital (`isAllDigital`); a mixed cart pays the
+  flat rate once. The request never says what is digital — zod strips any such
+  field and the route would ignore it. The `$0` is re-checked three times
+  after the quote: `prepare-cart` refuses a `no_shipping` token whose products
+  are no longer all digital (`400 invalid_shipping_quote` reason
+  `not_digital`) and records the **signed** `rid`/`svc` on the shipping method,
+  not the request's; `calculatePrice` refuses method data naming a different
+  service from its signed quote and never re-prices an unverifiable
+  `no_shipping` quote; and `src/workflows/hooks/validate-digital-shipping.ts`
+  re-reads the products on `completeCartWorkflow`'s `validate` hook, so the
+  Stripe-webhook placement path is covered as well as `/checkout/complete`.
+  An order is digital when its shipping method's `data.serviceCode` is
+  `no_shipping` (`isDigitalOrder` in `src/lib/digital-shipping.ts`); it still
+  uses the `Flat rate shipping` option, so the confirmation renames it.
+- **A digital product needs a shipping profile like any other.** Medusa hands
+  `calculatePrice` only the items in the option's shipping profile, so a
+  product with none reaches it as an empty cart, the signature never matches,
+  and the `no_shipping` quote is refused (a flat-rate cart hides the same
+  mismatch by re-pricing). The admin's create form requires a profile; an
+  imported or scripted product may not have one.
 - **`ShipStationModuleService.getUspsRates` (the `/v2/rates/estimate` call) is
   unused while checkout is flat-rate**, kept so live rates can return. Its
   response is not purchasable and excludes surcharges; `/v2/rates` is the
@@ -1054,6 +1080,14 @@ the storefront types against the same contract.
 - **The order is associated by an indexed unique `order_id` column, not a module
   link.** The tracking webhook arrives knowing only a tracking number, so it
   reaches the order in one in-module query. This repo still has no `defineLink`.
+- **An all-digital order is fulfilled without a label.** The order widget
+  and the fulfilment page show `DigitalFulfilPanel` instead of rate and buy,
+  and `POST /admin/orders/:id/fulfil-digital` runs `fulfilDigitalOrderWorkflow`:
+  it refuses an order that is not digital, not `packing`, or already has a
+  shipment, then creates the fulfillment and a label-less
+  `createOrderShipmentWorkflow` shipment (which sends the shipped email) and
+  moves the order `packing → shipped → delivered`. Delivery of the files
+  themselves is manual — the owner emails them.
 - **Never poll ShipStation for delivery progress.** It arrives on the `track`
   webhook. Polling on a timer is the usual way to exhaust the rate limit, and
   CNP-65 rules it out explicitly.
@@ -1077,6 +1111,12 @@ the storefront types against the same contract.
 Transactional email runs through `@medusajs/notification` with a custom Resend
 provider in `src/modules/notification-resend`, fired by subscribers on
 `order.placed` and `shipment.created`.
+
+- **An all-digital order's emails say nothing about shipping.** For an order
+  whose `isDigital` is true, the confirmation drops the shipping row, the
+  shipping address, the shipping-window note and the tracking line, and the
+  shipped email becomes "Order … is complete" with no tracking, carrier or
+  address blocks.
 
 - **The email HTML is built in `order-email.ts`, not sent through a
   Resend-hosted template — this reverses an earlier decision.** Resend's REST
