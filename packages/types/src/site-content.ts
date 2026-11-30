@@ -387,6 +387,56 @@ export const SITE_CONTENT_FIELDS = [
     defaultValue: "info@thecraftynp.org",
     maxLength: 254,
   },
+  {
+    key: "return_policy_heading",
+    type: "text",
+    group: "Return policy",
+    label: "Page heading",
+    description:
+      "The page's main heading, also used for its link in the site footer.",
+    defaultValue: "Return policy",
+    maxLength: 80,
+  },
+  {
+    key: "return_policy_body",
+    type: "longText",
+    group: "Return policy",
+    label: "Policy",
+    description:
+      "The full return policy. Separate paragraphs with a blank line. Leave empty to hide the page and its footer link.",
+    defaultValue: "",
+    maxLength: 10000,
+  },
+  {
+    key: "return_policy_custom_items",
+    type: "longText",
+    group: "Return policy",
+    label: "Custom and personalised items",
+    description:
+      "Whether custom and personalised pieces can be returned. Shown under its own heading after the policy. Leave empty to leave the section out.",
+    defaultValue: "",
+    maxLength: 4000,
+  },
+  {
+    key: "order_policy_heading",
+    type: "text",
+    group: "Order policy",
+    label: "Page heading",
+    description:
+      "The page's main heading, also used for its link in the site footer.",
+    defaultValue: "Order policy",
+    maxLength: 80,
+  },
+  {
+    key: "order_policy_body",
+    type: "longText",
+    group: "Order policy",
+    label: "Policy",
+    description:
+      "The full order policy. Separate paragraphs with a blank line. Leave empty to hide the page and its footer link.",
+    defaultValue: "",
+    maxLength: 10000,
+  },
 ] as const satisfies readonly SiteContentField[];
 
 export type SiteContentKey = (typeof SITE_CONTENT_FIELDS)[number]["key"];
