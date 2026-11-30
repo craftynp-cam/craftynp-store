@@ -1,5 +1,6 @@
 import { MedusaError } from "@medusajs/framework/utils";
 import { isAllDigital, isDigitalShippingMethod } from "@craftynp/types";
+import type { OrderStatus } from "@craftynp/types";
 
 export type CartForDigitalShipping = {
   items?:
@@ -56,4 +57,29 @@ export async function assertDigitalShippingHonoured(
       "This order was quoted no shipping, but not every item is digital. Return to checkout for a fresh shipping quote.",
     );
   }
+}
+
+export function isDigitalOrder(order: {
+  shipping_methods?: ({ data?: unknown } | null)[] | null;
+}): boolean {
+  return (order.shipping_methods ?? []).some((method) =>
+    isDigitalShippingMethod(method?.data),
+  );
+}
+
+export function digitalFulfilmentRefusal(input: {
+  status: OrderStatus;
+  hasShipment: boolean;
+  isDigital: boolean;
+}): string | null {
+  if (!input.isDigital) {
+    return "This order has items to post, so it needs a shipping label.";
+  }
+  if (input.hasShipment) {
+    return "This order already has a shipment recorded.";
+  }
+  if (input.status !== "packing") {
+    return `This order is ${input.status.replace(/_/g, " ")}. Mark it packing before marking it fulfilled.`;
+  }
+  return null;
 }

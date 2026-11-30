@@ -1,6 +1,10 @@
 import { DIGITAL_SHIPPING_SERVICE_CODE } from "@craftynp/types";
 
-import { assertDigitalShippingHonoured } from "./digital-shipping";
+import {
+  assertDigitalShippingHonoured,
+  digitalFulfilmentRefusal,
+  isDigitalOrder,
+} from "./digital-shipping";
 
 const NO_SHIPPING = {
   data: { serviceCode: DIGITAL_SHIPPING_SERVICE_CODE, amount: 0 },
@@ -86,5 +90,51 @@ describe("assertDigitalShippingHonoured", () => {
       ),
     ).resolves.toBeUndefined();
     expect(query.graph).not.toHaveBeenCalled();
+  });
+});
+
+describe("isDigitalOrder", () => {
+  it("reads an order placed on the no-shipping method as digital", () => {
+    expect(isDigitalOrder({ shipping_methods: [NO_SHIPPING] })).toBe(true);
+  });
+
+  it("reads a flat-rate order, or one with no method, as physical", () => {
+    expect(isDigitalOrder({ shipping_methods: [FLAT] })).toBe(false);
+    expect(isDigitalOrder({ shipping_methods: [] })).toBe(false);
+    expect(isDigitalOrder({})).toBe(false);
+  });
+});
+
+describe("digitalFulfilmentRefusal", () => {
+  const ready = {
+    status: "packing" as const,
+    hasShipment: false,
+    isDigital: true,
+  };
+
+  it("lets a packing digital order be fulfilled without a label", () => {
+    expect(digitalFulfilmentRefusal(ready)).toBeNull();
+  });
+
+  it("refuses an order that has to ship", () => {
+    expect(digitalFulfilmentRefusal({ ...ready, isDigital: false })).toMatch(
+      /needs a shipping label/,
+    );
+  });
+
+  it.each([
+    ["received"],
+    ["shipped"],
+    ["delivered"],
+    ["cancelled"],
+    ["in_production"],
+  ] as const)("refuses an order that is %p", (status) => {
+    expect(digitalFulfilmentRefusal({ ...ready, status })).toMatch(/packing/);
+  });
+
+  it("refuses an order that already has a shipment", () => {
+    expect(digitalFulfilmentRefusal({ ...ready, hasShipment: true })).toMatch(
+      /already/,
+    );
   });
 });

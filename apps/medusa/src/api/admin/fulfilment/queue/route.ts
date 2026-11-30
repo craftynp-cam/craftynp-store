@@ -25,6 +25,7 @@ const ORDER_FIELDS = [
   "email",
   "items.*",
   "shipping_address.*",
+  "shipping_methods.data",
 ];
 
 const VARIANT_FIELDS = [

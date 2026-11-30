@@ -10,6 +10,7 @@ import {
   type PackableItem,
   type ShipStationAddress,
 } from "../modules/shipstation/lib";
+import { isDigitalOrder } from "./digital-shipping";
 
 export type OrderAddressRow = {
   first_name?: string | null;
@@ -40,6 +41,7 @@ export type OrderRow = {
   email?: string | null;
   items?: OrderItemRow[] | null;
   shipping_address?: OrderAddressRow | null;
+  shipping_methods?: { data?: unknown }[] | null;
 };
 
 export type VariantDimensions = {
@@ -189,7 +191,10 @@ export function buildQueueEntries(
     if (!order) continue;
 
     const orderItems = order.items ?? [];
-    const { parcel, missing } = deriveParcel(orderItems, variantsById);
+    const isDigital = isDigitalOrder(order);
+    const { parcel, missing } = isDigital
+      ? { parcel: null, missing: [] }
+      : deriveParcel(orderItems, variantsById);
     const address = order.shipping_address ?? null;
 
     const items: QueueItem[] = orderItems.map((item) => ({
@@ -219,6 +224,7 @@ export function buildQueueEntries(
       items,
       derivedParcel: parcel,
       missingDimensions: missing,
+      isDigital,
     });
   }
 
