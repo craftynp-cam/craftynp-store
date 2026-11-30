@@ -109,9 +109,6 @@ type CartWithItems = {
   shipping_methods?: ({ data?: unknown } | null)[] | null;
 };
 
-// A cart refresh re-prices the attached method from its own stored token, and
-// a no-shipping token is never re-priced, so reusing a cart whose stored one
-// no longer verifies throws inside updateCartWorkflow on every retry.
 function hasStaleNoShippingMethod(
   cart: CartWithItems,
   cartSignature: string,
@@ -380,9 +377,6 @@ export async function POST(
       continue;
     }
 
-    // Medusa prices a method over the items in its option's profile only and
-    // refuses at completion an item whose profile no method covers, so a line
-    // outside the flat-rate option's profile cannot be checked out either way.
     const profileId = variant.product?.shipping_profile?.id ?? null;
     if (
       profileId
