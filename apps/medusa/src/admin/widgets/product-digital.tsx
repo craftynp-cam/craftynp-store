@@ -88,8 +88,8 @@ const ProductDigitalWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
         <div className="px-6 py-4">
           <Hint variant="error">
             This product has no shipping profile, so a cart of digital items
-            that includes it cannot check out. Set one under Organize — the same
-            profile as your other products.
+            that includes it cannot check out. Set one under Shipping
+            configuration — the same profile as your other products.
           </Hint>
         </div>
       ) : null}
