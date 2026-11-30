@@ -58,6 +58,19 @@ describe("toFooterContact", () => {
     expect(toFooterContact(contentWith("", ""))).toEqual({
       phone: null,
       email: null,
+      hours: null,
     });
+  });
+
+  it("passes the hours line through trimmed, and omits it when only whitespace", () => {
+    const withHours = (contact_hours: string) =>
+      toFooterContact(
+        resolveSiteContent([{ key: "contact_hours", value: contact_hours }]),
+      ).hours;
+
+    expect(withHours("  Mon–Fri 9am–5pm ET · Sat by appointment  ")).toBe(
+      "Mon–Fri 9am–5pm ET · Sat by appointment",
+    );
+    expect(withHours("   ")).toBeNull();
   });
 });

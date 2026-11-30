@@ -17,6 +17,7 @@ export type FooterContactItem = { label: string; href: string };
 export type FooterContact = {
   phone: FooterContactItem | null;
   email: FooterContactItem | null;
+  hours: string | null;
 };
 
 export type FooterLink = { name: string; href: string };
@@ -100,6 +101,11 @@ export function Footer({ categories, contact, policies }: FooterProps) {
                       </a>
                     </li>
                   ),
+              )}
+              {contact.hours && (
+                <li className="wrap-anywhere text-off-white/80">
+                  {contact.hours}
+                </li>
               )}
               {CONTACT_LINKS.map((link) => (
                 <li key={link.href}>

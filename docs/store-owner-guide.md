@@ -397,15 +397,18 @@ The shipping window above shows on these pages too. The thank-you page and the
 confirmation email still show your production turnaround, even for a
 ready-to-ship order.
 
-**Get in touch** — your phone number and email address, shown in the footer at
-the bottom of every page.
+**Get in touch** — your phone number, email address and opening hours, shown in
+the footer at the bottom of every page.
 
 - _Phone number_ — type it however you want it to read (`317.843.1640`). The
   site works out the number to dial from it, so a customer on a phone can tap
   it.
 - _Email address_ — tapping it opens a new message to you.
+- _Hours of operation_ — one plain line, such as
+  `Mon–Fri 9am–5pm ET · Sat by appointment`. Holiday closures belong in the
+  announcement bar instead.
 
-Leave either one empty and that line simply disappears from the footer.
+Leave any of them empty and that line simply disappears from the footer.
 
 ### Saving
 

@@ -15,6 +15,7 @@ const contact: FooterContact = {
     label: "hello@thecraftynp.com",
     href: "mailto:hello@thecraftynp.com",
   },
+  hours: null,
 };
 
 describe("Footer", () => {
@@ -97,7 +98,7 @@ describe("Footer", () => {
     render(
       <Footer
         categories={categories}
-        contact={{ phone: null, email: null }}
+        contact={{ phone: null, email: null, hours: null }}
         policies={[]}
       />,
     );
@@ -136,6 +137,30 @@ describe("Footer", () => {
     expect(
       screen.queryByRole("navigation", { name: "Policy links" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the hours line under Get in touch only when it is set", () => {
+    const hours = "Mon–Fri 9am–5pm ET · Sat by appointment";
+    const { rerender } = render(
+      <Footer
+        categories={categories}
+        contact={{ ...contact, hours }}
+        policies={[]}
+      />,
+    );
+
+    const contactNav = screen.getByRole("navigation", {
+      name: "Get in touch links",
+    });
+    expect(within(contactNav).getByText(hours)).toBeInTheDocument();
+    expect(within(contactNav).getAllByRole("listitem")).toHaveLength(5);
+
+    rerender(
+      <Footer categories={categories} contact={contact} policies={[]} />,
+    );
+
+    expect(within(contactNav).queryByText(hours)).not.toBeInTheDocument();
+    expect(within(contactNav).getAllByRole("listitem")).toHaveLength(4);
   });
 
   it("renders the current year in the copyright line", () => {
