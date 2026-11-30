@@ -159,6 +159,11 @@ ${addressHtml}
 </tr>
 `;
 
+  const turnaroundHtml = digital
+    ? ""
+    : `<p style="margin-top:0; margin-bottom:4px; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:21px; color:#04133b; font-weight:bold;">${turnaroundNote}</p>
+`;
+
   const shippingWindowHtml = digital
     ? ""
     : `<p style="margin-top:0; margin-bottom:4px; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:21px; color:#5a6377;">${shippingWindowNote}</p>
@@ -255,8 +260,7 @@ ${addressBlockHtml}<tr>
 <tr>
 <td style="padding-top:16px; padding-bottom:16px; padding-left:20px; padding-right:20px;">
 <p style="margin-top:0; margin-bottom:8px; font-family:Arial,Helvetica,sans-serif; font-size:11px; line-height:16px; letter-spacing:2px; color:#5a6377; font-weight:bold;">WHAT HAPPENS NEXT</p>
-<p style="margin-top:0; margin-bottom:4px; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:21px; color:#04133b; font-weight:bold;">${turnaroundNote}</p>
-${shippingWindowHtml}<p style="margin-top:0; margin-bottom:0; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:21px; color:#5a6377;">${deliveryLine}</p>
+${turnaroundHtml}${shippingWindowHtml}<p style="margin-top:0; margin-bottom:0; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:21px; color:#5a6377;">${deliveryLine}</p>
 </td>
 </tr>
 </table>
@@ -324,8 +328,7 @@ ${digital ? "" : `Shipping: ${shipping}\n`}Tax: ${tax}
 Total paid: ${total}
 ${digital ? "" : `\nSHIPPING TO\n${addressText}\n`}
 WHAT HAPPENS NEXT
-${notes.turnaroundNote}
-${digital ? "" : `${notes.shippingWindowNote}\n`}${deliveryLineText}
+${digital ? "" : `${notes.turnaroundNote}\n${notes.shippingWindowNote}\n`}${deliveryLineText}
 
 View your order: ${orderUrl}
 Keep shopping: ${shopUrl}

@@ -26,7 +26,7 @@ export function OrderDeliveryCard({
       </h2>
 
       <div className="mt-3 space-y-1 text-foreground">
-        {turnaroundNote ? (
+        {turnaroundNote && !isDigital ? (
           <p className="font-medium">{turnaroundNote}</p>
         ) : null}
         {shippingWindowNote && !isDigital ? (

@@ -126,6 +126,9 @@ describe("OrderConfirmationView", () => {
     expect(
       screen.queryByText("Delivery takes another 2–5 business days."),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Made to order in 3–5 business days."),
+    ).not.toBeInTheDocument();
   });
 
   it("still thanks the shopper when the order could not be loaded", () => {

@@ -1130,7 +1130,8 @@ provider in `src/modules/notification-resend`, fired by subscribers on
 
 - **An all-digital order's emails say nothing about shipping.** For an order
   whose `isDigital` is true, the confirmation drops the shipping row, the
-  shipping address, the shipping-window note and the tracking line, and the
+  shipping address, the turnaround and shipping-window notes and the tracking
+  line, and the
   shipped email becomes "Order … is complete" with no tracking, carrier or
   address blocks.
 

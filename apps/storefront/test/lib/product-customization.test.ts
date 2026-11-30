@@ -758,6 +758,7 @@ describe("configurationFromCartLine", () => {
       customization,
       artworkMinDpi: 150,
       minOrderQuantity: 1,
+      isDigital: false,
       ...overrides,
     };
   }

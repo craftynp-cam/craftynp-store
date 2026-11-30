@@ -124,7 +124,7 @@ describe("orderConfirmationContent for an all-digital order", () => {
       expect(body).not.toMatch(/tracking|SHIPPING TO|postage/i);
       expect(body).not.toContain(NOTES.shippingWindowNote);
       expect(body).toMatch(/by email/);
-      expect(body).toContain(NOTES.turnaroundNote);
+      expect(body).not.toContain(NOTES.turnaroundNote);
     }
     expect(digital.text).not.toMatch(/^Shipping: /m);
     expect(digital.text).toContain("Total paid: $16.36");
