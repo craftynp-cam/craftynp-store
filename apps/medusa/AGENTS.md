@@ -1099,7 +1099,10 @@ the storefront types against the same contract.
   it refuses an order that is not digital, not `packing`, or already has a
   shipment, then creates the fulfillment and a label-less
   `createOrderShipmentWorkflow` shipment (which sends the shipped email) and
-  moves the order `packing → shipped → delivered`. Delivery of the files
+  moves the order `packing → shipped → delivered`. It holds the Locking
+  module's `order-fulfilment:<orderId>` lock throughout, because the status
+  check takes no lock of its own: two concurrent runs both passed it and
+  created two fulfillments before the lock was added. Delivery of the files
   themselves is manual — the owner emails them.
 - **Never poll ShipStation for delivery progress.** It arrives on the `track`
   webhook. Polling on a timer is the usual way to exhaust the rate limit, and

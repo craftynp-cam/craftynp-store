@@ -122,15 +122,21 @@ describe("digitalFulfilmentRefusal", () => {
     );
   });
 
-  it.each([
-    ["received"],
-    ["shipped"],
-    ["delivered"],
-    ["cancelled"],
-    ["in_production"],
-  ] as const)("refuses an order that is %p", (status) => {
-    expect(digitalFulfilmentRefusal({ ...ready, status })).toMatch(/packing/);
-  });
+  it.each([["received"], ["cancelled"], ["in_production"]] as const)(
+    "refuses an order that is %p",
+    (status) => {
+      expect(digitalFulfilmentRefusal({ ...ready, status })).toMatch(/packing/);
+    },
+  );
+
+  it.each([["shipped"], ["delivered"]] as const)(
+    "refuses an order that is already %p",
+    (status) => {
+      expect(digitalFulfilmentRefusal({ ...ready, status })).toMatch(
+        /already been fulfilled/,
+      );
+    },
+  );
 
   it("refuses an order that already has a shipment", () => {
     expect(digitalFulfilmentRefusal({ ...ready, hasShipment: true })).toMatch(

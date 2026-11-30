@@ -75,8 +75,12 @@ export function digitalFulfilmentRefusal(input: {
   if (!input.isDigital) {
     return "This order has items to post, so it needs a shipping label.";
   }
-  if (input.hasShipment) {
-    return "This order already has a shipment recorded.";
+  if (
+    input.hasShipment ||
+    input.status === "shipped" ||
+    input.status === "delivered"
+  ) {
+    return "This order has already been fulfilled.";
   }
   if (input.status !== "packing") {
     return `This order is ${input.status.replace(/_/g, " ")}. Mark it packing before marking it fulfilled.`;

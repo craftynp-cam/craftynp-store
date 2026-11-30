@@ -4,8 +4,10 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk";
 import {
+  acquireLockStep,
   createOrderFulfillmentWorkflow,
   createOrderShipmentWorkflow,
+  releaseLockStep,
   useQueryGraphStep,
 } from "@medusajs/medusa/core-flows";
 
@@ -22,6 +24,13 @@ const DIGITAL_FULFILMENT_REASON = "Digital order, sent by email";
 const fulfilDigitalOrderWorkflow = createWorkflow(
   "fulfil-digital-order",
   function (input: FulfilDigitalOrderWorkflowInput) {
+    const lockKey = transform(
+      { input },
+      ({ input }) => `order-fulfilment:${input.orderId}`,
+    );
+
+    acquireLockStep({ key: lockKey, timeout: 30, ttl: 120 });
+
     assertDigitalOrderFulfillableStep(
       transform({ input }, ({ input }) => ({ orderId: input.orderId })),
     );
@@ -77,6 +86,8 @@ const fulfilDigitalOrderWorkflow = createWorkflow(
         actorId: input.actorId ?? null,
       })),
     ).config({ name: "transition-digital-order-delivered" });
+
+    releaseLockStep({ key: lockKey });
 
     return new WorkflowResponse({ fulfillmentId: fulfillment.id });
   },
