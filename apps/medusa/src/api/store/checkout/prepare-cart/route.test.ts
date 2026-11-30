@@ -26,6 +26,8 @@ jest.mock("@medusajs/medusa/core-flows", () => ({
   createPaymentSessionsWorkflow: () => ({ run: mockCreatePaymentSessionsRun }),
 }));
 
+import { DIGITAL_SHIPPING_SERVICE_CODE } from "@craftynp/types";
+
 import { POST } from "./route";
 
 const SHIPPING_SECRET = "shipping-secret";
@@ -245,6 +247,7 @@ function buildHarness(options: {
   optionValues?: OptionValueRow[];
   ledger?: ArtworkAssetRow[] | Error;
   pricingError?: Error;
+  variants?: { id: string; metadata: Record<string, unknown> }[];
 }): Harness {
   let mutated = false;
   const ledger = options.ledger ?? [ledgerRow()];
@@ -285,6 +288,15 @@ function buildHarness(options: {
       }
       if (entity === "variant") {
         if (context && options.pricingError) throw options.pricingError;
+        if (options.variants) {
+          return {
+            data: options.variants.map((variant) => ({
+              id: variant.id,
+              product: { metadata: variant.metadata, product_options: [] },
+              options: [],
+            })),
+          };
+        }
         return {
           data: [
             {
@@ -1405,6 +1417,142 @@ describe("POST /store/checkout/prepare-cart customization", () => {
     expect(input.items[1].metadata.customization).toEqual({
       artwork: ARTWORK,
       customText: { value: "Max" },
+    });
+  });
+});
+
+describe("POST /store/checkout/prepare-cart digital items", () => {
+  const DIGITAL = { digital: "true" };
+  const PHYSICAL = {};
+
+  function noShippingBody(
+    items: { variantId: string; quantity: number }[],
+    serviceCode = DIGITAL_SHIPPING_SERVICE_CODE,
+  ) {
+    const shippingQuoteToken = signShippingQuote(
+      {
+        rid: DIGITAL_SHIPPING_SERVICE_CODE,
+        amt: 0,
+        cur: "usd",
+        svc: DIGITAL_SHIPPING_SERVICE_CODE,
+        car: "No shipping",
+        cs: cartSignature({
+          items,
+          postalCode: ADDRESS.postalCode,
+          countryCode: ADDRESS.countryCode,
+        }),
+        exp: Date.now() + 60_000,
+      },
+      SHIPPING_SECRET,
+    );
+    const taxQuoteToken = signTaxQuote(
+      {
+        cid: "taxcalc_01",
+        amt: 0.5,
+        cur: "usd",
+        ts: taxSignature({
+          items,
+          postalCode: ADDRESS.postalCode,
+          countryCode: ADDRESS.countryCode,
+          state: ADDRESS.state,
+          city: ADDRESS.city,
+          shippingAmount: 0,
+        }),
+        exp: Date.now() + 60_000,
+      },
+      TAX_SECRET,
+    );
+
+    return buildBody({
+      items,
+      shippingRateId: DIGITAL_SHIPPING_SERVICE_CODE,
+      shippingServiceCode: serviceCode,
+      shippingQuoteToken,
+      taxQuoteToken,
+    });
+  }
+
+  it("attaches the no-shipping quote at no charge when every item is digital", async () => {
+    const items = [
+      { variantId: "variant_pdf", quantity: 1 },
+      { variantId: "variant_svg", quantity: 1 },
+    ];
+    const body = noShippingBody(items);
+    const { req, res, status } = buildHarness({
+      body,
+      before: null,
+      variants: [
+        { id: "variant_pdf", metadata: DIGITAL },
+        { id: "variant_svg", metadata: DIGITAL },
+      ],
+    });
+
+    await POST(req, res);
+
+    expect(status).not.toHaveBeenCalled();
+    expect(mockAddShippingMethodRun).toHaveBeenCalledWith({
+      input: {
+        cart_id: CART_ID,
+        options: [
+          {
+            id: "so_01",
+            data: {
+              rateId: DIGITAL_SHIPPING_SERVICE_CODE,
+              serviceCode: DIGITAL_SHIPPING_SERVICE_CODE,
+              quoteToken: body.shippingQuoteToken,
+              amount: 0,
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  it("refuses a no-shipping quote once one of its products is no longer digital", async () => {
+    const items = [
+      { variantId: "variant_pdf", quantity: 1 },
+      { variantId: "variant_mug", quantity: 1 },
+    ];
+    const { req, res, status, json } = buildHarness({
+      body: noShippingBody(items),
+      before: null,
+      variants: [
+        { id: "variant_pdf", metadata: DIGITAL },
+        { id: "variant_mug", metadata: PHYSICAL },
+      ],
+    });
+
+    await POST(req, res);
+
+    expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: "invalid_shipping_quote",
+        reason: "not_digital",
+        message: "invalid_shipping_quote:not_digital",
+      }),
+    );
+    expect(mockCreateCartRun).not.toHaveBeenCalled();
+    expect(mockAddShippingMethodRun).not.toHaveBeenCalled();
+  });
+
+  it("records the signed service, not the one the request names", async () => {
+    const body = buildBody({
+      shippingServiceCode: DIGITAL_SHIPPING_SERVICE_CODE,
+    });
+    const { req, res } = buildHarness({
+      body,
+      before: null,
+      variants: [{ id: "variant_01", metadata: PHYSICAL }],
+    });
+
+    await POST(req, res);
+
+    const data =
+      mockAddShippingMethodRun.mock.calls[0]?.[0]?.input.options[0].data;
+    expect(data).toMatchObject({
+      serviceCode: "usps_ground_advantage",
+      amount: SHIPPING_AMOUNT,
     });
   });
 });

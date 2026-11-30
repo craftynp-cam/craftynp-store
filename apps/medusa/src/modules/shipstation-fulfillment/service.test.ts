@@ -161,4 +161,89 @@ describe("ShipStationFulfillmentProviderService", () => {
       ),
     ).rejects.toThrow(/No current shipping rate/);
   });
+
+  describe("the no-shipping quote", () => {
+    const noShipping = {
+      rid: "no_shipping",
+      amt: 0,
+      svc: "no_shipping",
+      car: "No shipping",
+    };
+
+    it("charges nothing for a valid no-shipping quote", async () => {
+      const { provider } = makeProvider("10.00");
+
+      const result = await provider.calculatePrice(
+        {},
+        {
+          rateId: "no_shipping",
+          serviceCode: "no_shipping",
+          quoteToken: issueToken(noShipping),
+          amount: 0,
+        },
+        makeContext(),
+      );
+
+      expect(result.calculated_amount).toBe(0);
+    });
+
+    it("refuses method data that names a service its signed quote does not", async () => {
+      const { provider } = makeProvider("10.00");
+
+      await expect(
+        provider.calculatePrice(
+          {},
+          {
+            rateId: "no_shipping",
+            serviceCode: "no_shipping",
+            quoteToken: issueToken({ svc: "flat_rate", amt: 10 }),
+            amount: 0,
+          },
+          makeContext(),
+        ),
+      ).rejects.toThrow(/does not match/);
+    });
+
+    it("never re-prices an unverifiable no-shipping quote to nothing", async () => {
+      const { provider, listSiteContentEntries } = makeProvider("10.00");
+      const withAMug = {
+        items: [
+          { quantity: 1, variant: { id: "variant_1" } },
+          { quantity: 1, variant: { id: "variant_mug" } },
+        ],
+        shipping_address: address,
+      } as never;
+
+      await expect(
+        provider.calculatePrice(
+          {},
+          {
+            rateId: "no_shipping",
+            serviceCode: "no_shipping",
+            quoteToken: issueToken(noShipping),
+            amount: 0,
+          },
+          withAMug,
+        ),
+      ).rejects.toThrow(/No current shipping rate/);
+      expect(listSiteContentEntries).not.toHaveBeenCalled();
+    });
+
+    it("refuses an unverifiable flat-rate quote that claims to cost nothing", async () => {
+      const { provider } = makeProvider("10.00");
+
+      await expect(
+        provider.calculatePrice(
+          {},
+          {
+            rateId: "flat_rate",
+            serviceCode: "flat_rate",
+            quoteToken: issueToken({ ...noShipping, cs: "wrong-signature" }),
+            amount: 0,
+          },
+          makeContext(),
+        ),
+      ).rejects.toThrow(/out of tolerance/);
+    });
+  });
 });

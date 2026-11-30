@@ -8,7 +8,12 @@ import {
   createPaymentSessionsWorkflow,
   updateCartWorkflow,
 } from "@medusajs/medusa/core-flows";
-import { formatCheckoutLineRefusals, lineItemDetails } from "@craftynp/types";
+import {
+  DIGITAL_SHIPPING_SERVICE_CODE,
+  formatCheckoutLineRefusals,
+  isAllDigital,
+  lineItemDetails,
+} from "@craftynp/types";
 import type {
   CheckoutAddress,
   CheckoutLineItemDetail,
@@ -168,8 +173,6 @@ export async function POST(
     shippingAddress,
     billingAddress,
     items,
-    shippingRateId,
-    shippingServiceCode,
     shippingQuoteToken,
     taxQuoteToken,
   } = req.validatedBody;
@@ -279,6 +282,20 @@ export async function POST(
   }
 
   const byId = new Map(variants.map((variant) => [variant.id, variant]));
+
+  if (
+    shippingResult.payload.svc === DIGITAL_SHIPPING_SERVICE_CODE &&
+    !isAllDigital(items.map((item) => byId.get(item.variantId)?.product))
+  ) {
+    logger.warn(
+      `[checkout:shipping-refused] reason=not_digital postal=${shippingAddress.postalCode}`,
+    );
+    return res.status(400).json({
+      error: "invalid_shipping_quote",
+      reason: "not_digital",
+      message: "invalid_shipping_quote:not_digital",
+    });
+  }
 
   const storageKeys = [
     ...new Set(
@@ -597,8 +614,8 @@ export async function POST(
         {
           id: shippingOption.id,
           data: {
-            rateId: shippingRateId,
-            serviceCode: shippingServiceCode,
+            rateId: shippingResult.payload.rid,
+            serviceCode: shippingResult.payload.svc,
             quoteToken: shippingQuoteToken,
             amount: shippingResult.payload.amt,
           },

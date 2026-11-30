@@ -45,6 +45,13 @@ export {
   requiredPixels,
   textLength,
 } from "./customization.js";
+export {
+  DIGITAL_METADATA_KEY,
+  DIGITAL_SHIPPING_SERVICE_CODE,
+  isAllDigital,
+  isDigitalProduct,
+  isDigitalShippingMethod,
+} from "./digital.js";
 export { lineItemDetails } from "./line-item-details.js";
 export {
   ARTWORK_MIN_DPI_METADATA_KEY,

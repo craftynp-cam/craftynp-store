@@ -1,0 +1,59 @@
+import { MedusaError } from "@medusajs/framework/utils";
+import { isAllDigital, isDigitalShippingMethod } from "@craftynp/types";
+
+export type CartForDigitalShipping = {
+  items?:
+    | ({
+        product_id?: string | null;
+        variant?: { product?: { id?: string | null } | null } | null;
+      } | null)[]
+    | null;
+  shipping_methods?: ({ data?: unknown } | null)[] | null;
+};
+
+type ProductQuery = {
+  graph: (config: {
+    entity: "product";
+    fields: string[];
+    filters: { id: string[] };
+  }) => Promise<{ data: unknown[] }>;
+};
+
+export async function assertDigitalShippingHonoured(
+  cart: CartForDigitalShipping,
+  query: ProductQuery,
+): Promise<void> {
+  const claimsNoShipping = (cart.shipping_methods ?? []).some((method) =>
+    isDigitalShippingMethod(method?.data),
+  );
+  if (!claimsNoShipping) return;
+
+  const productIds = (cart.items ?? []).map(
+    (item) => item?.product_id ?? item?.variant?.product?.id ?? null,
+  );
+  const knownIds = [
+    ...new Set(productIds.filter((id): id is string => id != null)),
+  ];
+
+  const { data } =
+    knownIds.length > 0
+      ? await query.graph({
+          entity: "product",
+          fields: ["id", "metadata"],
+          filters: { id: knownIds },
+        })
+      : { data: [] };
+
+  const byId = new Map(
+    (data as { id: string; metadata?: Record<string, unknown> | null }[]).map(
+      (product) => [product.id, product],
+    ),
+  );
+
+  if (!isAllDigital(productIds.map((id) => (id ? byId.get(id) : null)))) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "This order was quoted no shipping, but not every item is digital. Return to checkout for a fresh shipping quote.",
+    );
+  }
+}
