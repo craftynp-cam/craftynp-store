@@ -151,6 +151,7 @@ const SiteContentPage = () => {
                       <Textarea
                         id={key}
                         value={values[key]}
+                        rows={(field.maxLength ?? 0) > 1200 ? 14 : undefined}
                         onChange={(event) =>
                           handleChange(key, event.target.value)
                         }

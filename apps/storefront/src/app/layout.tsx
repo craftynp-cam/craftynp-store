@@ -5,6 +5,7 @@ import { fetchNavCategories } from "@/lib/categories";
 import { siteOrigin } from "@/lib/routes";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import { toFooterContact } from "@/lib/footer-content";
+import { toPolicyLinks } from "@/lib/policy-content";
 import { fetchSiteContent } from "@/lib/site-content";
 import { themeInitScript } from "@/lib/theme";
 import type { Metadata } from "next";
@@ -79,6 +80,7 @@ export default async function RootLayout({
         <Footer
           categories={categories}
           contact={toFooterContact(siteContent)}
+          policies={toPolicyLinks(siteContent)}
         />
       </body>
     </html>

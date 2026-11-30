@@ -23,7 +23,7 @@ describe("Footer", () => {
       { name: "Banners", href: "/categories/banners" },
       { name: "Cups", href: "/categories/cups" },
     ];
-    render(<Footer categories={unusual} contact={contact} />);
+    render(<Footer categories={unusual} contact={contact} policies={[]} />);
 
     const shopNav = screen.getByRole("navigation", { name: "Shop links" });
     expect(
@@ -40,7 +40,7 @@ describe("Footer", () => {
   });
 
   it("still renders the Shop column when there are no categories", () => {
-    render(<Footer categories={[]} contact={contact} />);
+    render(<Footer categories={[]} contact={contact} policies={[]} />);
 
     const shopNav = screen.getByRole("navigation", { name: "Shop links" });
     expect(
@@ -49,7 +49,7 @@ describe("Footer", () => {
   });
 
   it("opens every social link in a new tab safely and names it for assistive tech", () => {
-    render(<Footer categories={categories} contact={contact} />);
+    render(<Footer categories={categories} contact={contact} policies={[]} />);
 
     for (const social of SOCIAL_LINKS) {
       const link = screen.getByRole("link", { name: social.label });
@@ -61,7 +61,7 @@ describe("Footer", () => {
 
   it("hides every icon glyph from assistive technology", () => {
     const { container } = render(
-      <Footer categories={categories} contact={contact} />,
+      <Footer categories={categories} contact={contact} policies={[]} />,
     );
 
     const icons = container.querySelectorAll("svg");
@@ -72,7 +72,7 @@ describe("Footer", () => {
   });
 
   it("links Get in touch to the contact details, custom quote, and about pages", () => {
-    render(<Footer categories={categories} contact={contact} />);
+    render(<Footer categories={categories} contact={contact} policies={[]} />);
 
     const contactNav = screen.getByRole("navigation", {
       name: "Get in touch links",
@@ -95,7 +95,11 @@ describe("Footer", () => {
 
   it("falls back to the page links alone when neither contact detail is set", () => {
     render(
-      <Footer categories={categories} contact={{ phone: null, email: null }} />,
+      <Footer
+        categories={categories}
+        contact={{ phone: null, email: null }}
+        policies={[]}
+      />,
     );
 
     const contactNav = screen.getByRole("navigation", {
@@ -105,8 +109,37 @@ describe("Footer", () => {
     expect(within(contactNav).getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("links every published policy from the policy links", () => {
+    render(
+      <Footer
+        categories={categories}
+        contact={contact}
+        policies={[
+          { name: "Return policy", href: "/return-policy" },
+          { name: "Order policy", href: "/order-policy" },
+        ]}
+      />,
+    );
+
+    const policyNav = screen.getByRole("navigation", { name: "Policy links" });
+    expect(
+      within(policyNav).getByRole("link", { name: "Return policy" }),
+    ).toHaveAttribute("href", "/return-policy");
+    expect(
+      within(policyNav).getByRole("link", { name: "Order policy" }),
+    ).toHaveAttribute("href", "/order-policy");
+  });
+
+  it("leaves out the policy links entirely when no policy is published", () => {
+    render(<Footer categories={categories} contact={contact} policies={[]} />);
+
+    expect(
+      screen.queryByRole("navigation", { name: "Policy links" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("renders the current year in the copyright line", () => {
-    render(<Footer categories={categories} contact={contact} />);
+    render(<Footer categories={categories} contact={contact} policies={[]} />);
 
     expect(
       screen.getByText(
