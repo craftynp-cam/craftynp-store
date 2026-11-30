@@ -247,7 +247,11 @@ function buildHarness(options: {
   optionValues?: OptionValueRow[];
   ledger?: ArtworkAssetRow[] | Error;
   pricingError?: Error;
-  variants?: { id: string; metadata: Record<string, unknown> }[];
+  variants?: {
+    id: string;
+    metadata: Record<string, unknown>;
+    profileId?: string | null;
+  }[];
 }): Harness {
   let mutated = false;
   const ledger = options.ledger ?? [ledgerRow()];
@@ -284,7 +288,7 @@ function buildHarness(options: {
         };
       }
       if (entity === "shipping_option") {
-        return { data: [{ id: "so_01" }] };
+        return { data: [{ id: "so_01", shipping_profile_id: "sp_default" }] };
       }
       if (entity === "variant") {
         if (context && options.pricingError) throw options.pricingError;
@@ -292,7 +296,15 @@ function buildHarness(options: {
           return {
             data: options.variants.map((variant) => ({
               id: variant.id,
-              product: { metadata: variant.metadata, product_options: [] },
+              product: {
+                id: `prod_${variant.id}`,
+                metadata: variant.metadata,
+                product_options: [],
+                shipping_profile:
+                  variant.profileId === null
+                    ? null
+                    : { id: variant.profileId ?? "sp_default" },
+              },
               options: [],
             })),
           };
@@ -302,6 +314,8 @@ function buildHarness(options: {
             {
               id: "variant_01",
               product: {
+                id: "prod_01",
+                shipping_profile: { id: "sp_default" },
                 metadata: options.productMetadata ?? AREA_METADATA,
                 categories: [{ metadata: { artwork_min_dpi: "300" } }],
                 product_options: (options.optionValues ?? []).map(
@@ -1625,6 +1639,76 @@ describe("POST /store/checkout/prepare-cart digital items", () => {
 
       expect(mockCreateCartRun).toHaveBeenCalledTimes(1);
       expect(mockUpdateCartRun).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a product outside the flat-rate option's shipping profile", () => {
+    it("names a digital line whose product has no shipping profile", async () => {
+      const items = [{ variantId: "variant_pdf", quantity: 1 }];
+      const { req, res, status, json } = buildHarness({
+        body: noShippingBody(items),
+        before: null,
+        variants: [{ id: "variant_pdf", metadata: DIGITAL, profileId: null }],
+      });
+
+      await POST(req, res);
+
+      expect(status).toHaveBeenCalledWith(400);
+      expect(json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: "unshippable",
+          reason: "shipping_profile",
+          line: 0,
+          message: "unshippable:shipping_profile@0",
+        }),
+      );
+      expect(mockCreateCartRun).not.toHaveBeenCalled();
+      expect(mockAddShippingMethodRun).not.toHaveBeenCalled();
+    });
+
+    it("names a line whose product sits in another shipping profile", async () => {
+      const items = [
+        { variantId: "variant_mug", quantity: 1 },
+        { variantId: "variant_poster", quantity: 1 },
+      ];
+      const { req, res, status, json } = buildHarness({
+        body: buildBody({ items }),
+        before: null,
+        variants: [
+          { id: "variant_mug", metadata: PHYSICAL },
+          {
+            id: "variant_poster",
+            metadata: PHYSICAL,
+            profileId: "sp_oversize",
+          },
+        ],
+      });
+
+      await POST(req, res);
+
+      expect(status).toHaveBeenCalledWith(400);
+      expect(json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: "unshippable",
+          lines: [
+            { error: "unshippable", reason: "shipping_profile", line: 1 },
+          ],
+        }),
+      );
+      expect(mockCreateCartRun).not.toHaveBeenCalled();
+    });
+
+    it("leaves a flat-rate line with no shipping profile to Medusa", async () => {
+      const { req, res, status } = buildHarness({
+        body: buildBody(),
+        before: null,
+        variants: [{ id: "variant_01", metadata: PHYSICAL, profileId: null }],
+      });
+
+      await POST(req, res);
+
+      expect(status).not.toHaveBeenCalled();
+      expect(mockCreateCartRun).toHaveBeenCalledTimes(1);
     });
   });
 });

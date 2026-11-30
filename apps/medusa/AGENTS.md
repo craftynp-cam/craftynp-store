@@ -449,12 +449,20 @@ plan, so those paths share one counter per client (see
   An order is digital when its shipping method's `data.serviceCode` is
   `no_shipping` (`isDigitalOrder` in `src/lib/digital-shipping.ts`); it still
   uses the `Flat rate shipping` option, so the confirmation renames it.
-- **A digital product needs a shipping profile like any other.** Medusa hands
-  `calculatePrice` only the items in the option's shipping profile, so a
-  product with none reaches it as an empty cart, the signature never matches,
-  and the `no_shipping` quote is refused (a flat-rate cart hides the same
-  mismatch by re-pricing). The admin's create form requires a profile; an
-  imported or scripted product may not have one.
+- **A line must sit in the flat-rate option's shipping profile, and
+  `prepare-cart` says so before any cart exists.** Medusa prices a method over
+  only the items in its option's profile, and `validateShippingStep` refuses at
+  completion any item whose profile no method covers. So a product in another
+  profile fails every cart at completion. A digital product with no profile
+  fails the `no_shipping` quote, because `calculatePrice` sees an empty cart
+  and the signature never matches. `prepare-cart` refuses both as a line
+  refusal, `400 unshippable` reason `shipping_profile`, naming the line, and
+  logs `[checkout:unshippable]` with the product id. It never falls back to
+  the flat rate. A physical product with no profile is left alone: Medusa
+  marks it `requires_shipping` only through its inventory, and the flat-rate
+  re-price already covers it. **The admin's create form marks the profile
+  optional**, so this is easy to reach. The Shipping widget warns on a digital
+  product that has none.
 - **`ShipStationModuleService.getUspsRates` (the `/v2/rates/estimate` call) is
   unused while checkout is flat-rate**, kept so live rates can return. Its
   response is not purchasable and excludes surcharges; `/v2/rates` is the
@@ -617,7 +625,12 @@ groups }` and `StoreGetProductsParams` has no `quantity`, so a product payload
   area price as well as the variant and quantity: every custom size shares one
   `Custom` variant, so the dimensions are the only thing that distinguishes an
   8″ × 10″ line from a 12″ × 16″ one, and a rate the owner has edited since
-  makes the frozen `unit_price` stale. Non-area lines deliberately leave the
+  makes the frozen `unit_price` stale. It also falls through
+  (`reason=shipping_quote_stale`) when the cart's stored `no_shipping` method
+  no longer verifies against the new signature: the address changed, or the
+  token expired. The refresh inside `updateCartWorkflow` re-prices that stored
+  method, and a `no_shipping` quote is never re-priced, so reusing that cart
+  throws on every retry. Non-area lines deliberately leave the
   price out of the comparison — Medusa prices and refreshes those itself, so
   including it would report a change the shopper never made.
   **The reuse and fresh branches both need a test that asserts which workflow

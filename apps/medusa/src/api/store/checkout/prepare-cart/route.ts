@@ -51,6 +51,13 @@ import {
 
 const STRIPE_PAYMENT_PROVIDER_ID = "pp_stripe_stripe";
 
+type VariantWithProfile = VariantWithCustomization & {
+  product?: {
+    id?: string | null;
+    shipping_profile?: { id?: string | null } | null;
+  } | null;
+};
+
 type RegionWithCountries = {
   id: string;
   currency_code: string;
@@ -256,10 +263,11 @@ export async function POST(
 
   const { data: shippingOptions } = await query.graph({
     entity: "shipping_option",
-    fields: ["id"],
+    fields: ["id", "shipping_profile_id"],
     filters: { name: FLAT_RATE_SHIPPING_OPTION_NAME },
   });
-  const shippingOption = shippingOptions[0];
+  const shippingOption = shippingOptions[0] as
+    { id: string; shipping_profile_id?: string | null } | undefined;
 
   if (!region || !shippingOption) {
     logger.error(
@@ -280,17 +288,21 @@ export async function POST(
     number,
     { isCustomizable: boolean; details: CheckoutLineItemDetail[] }
   >();
-  let variants: VariantWithCustomization[];
+  let variants: VariantWithProfile[];
 
   try {
     const { data } = await query.graph({
       entity: "variant",
-      fields: VARIANT_CUSTOMIZATION_FIELDS,
+      fields: [
+        ...VARIANT_CUSTOMIZATION_FIELDS,
+        "product.id",
+        "product.shipping_profile.id",
+      ],
       filters: {
         id: [...new Set(items.map((item) => item.variantId))],
       },
     });
-    variants = data as VariantWithCustomization[];
+    variants = data as VariantWithProfile[];
   } catch (error) {
     logger.error(
       `[checkout:unavailable] reason=customization_lookup_failed error=${describeError(error)}`,
@@ -350,6 +362,8 @@ export async function POST(
 
   const now = new Date();
   const refusals: (CheckoutLineRefusal & { detail?: string })[] = [];
+  const quotesNoShipping =
+    shippingResult.payload.svc === DIGITAL_SHIPPING_SERVICE_CODE;
 
   for (const [index, item] of items.entries()) {
     const variant = byId.get(item.variantId);
@@ -362,6 +376,26 @@ export async function POST(
         reason: "unknown_variant",
         line: index,
         detail: item.variantId,
+      });
+      continue;
+    }
+
+    // Medusa prices a method over the items in its option's profile only and
+    // refuses at completion an item whose profile no method covers, so a line
+    // outside the flat-rate option's profile cannot be checked out either way.
+    const profileId = variant.product?.shipping_profile?.id ?? null;
+    if (
+      profileId
+        ? profileId !== shippingOption.shipping_profile_id
+        : quotesNoShipping
+    ) {
+      logger.error(
+        `[checkout:unshippable] product=${variant.product?.id ?? "unknown"} profile=${profileId ?? "none"} option_profile=${shippingOption.shipping_profile_id ?? "none"}`,
+      );
+      refusals.push({
+        error: "unshippable",
+        reason: "shipping_profile",
+        line: index,
       });
       continue;
     }

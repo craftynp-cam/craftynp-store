@@ -45,6 +45,9 @@ const LINE_REFUSAL_MESSAGES = {
     unconfigured: NO_LONGER_AVAILABLE,
     bad_dimensions: NEEDS_A_CHANGE,
   },
+  unshippable: {
+    shipping_profile: NO_LONGER_AVAILABLE,
+  },
 } satisfies {
   [E in CheckoutLineRefusalError]: Record<CheckoutLineRefusalReason<E>, string>;
 };

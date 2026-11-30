@@ -17,7 +17,9 @@ const ProductDigitalWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
   const { data: product, isLoading } = useQuery({
     queryKey,
     queryFn: () =>
-      sdk.admin.product.retrieve(data.id, { fields: "id,metadata" }),
+      sdk.admin.product.retrieve(data.id, {
+        fields: "id,metadata,*shipping_profile",
+      }),
   });
 
   const save = useMutation({
@@ -57,6 +59,10 @@ const ProductDigitalWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
     ? (save.variables ?? false)
     : isDigitalProduct(product.product.metadata);
 
+  const hasShippingProfile =
+    (product.product as { shipping_profile?: { id?: string } | null })
+      .shipping_profile?.id != null;
+
   return (
     <Container className="divide-y p-0">
       <div className="px-6 py-4">
@@ -78,6 +84,15 @@ const ProductDigitalWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
           onCheckedChange={(checked) => save.mutate(checked)}
         />
       </div>
+      {digital && !hasShippingProfile ? (
+        <div className="px-6 py-4">
+          <Hint variant="error">
+            This product has no shipping profile, so a cart of digital items
+            that includes it cannot check out. Set one under Organize — the same
+            profile as your other products.
+          </Hint>
+        </div>
+      ) : null}
     </Container>
   );
 };
