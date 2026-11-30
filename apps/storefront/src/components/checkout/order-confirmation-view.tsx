@@ -52,18 +52,21 @@ export function OrderConfirmationView({
             <OrderSummaryCard order={order} />
 
             <div className="grid gap-6 sm:grid-cols-2">
-              {order.shippingAddress ? (
+              {order.shippingAddress && !order.isDigital ? (
                 <OrderAddressCard address={order.shippingAddress} />
               ) : null}
               <OrderDeliveryCard
                 shippingMethodName={order.shippingMethodName}
                 turnaroundNote={turnaroundNote}
                 shippingWindowNote={shippingWindowNote}
+                isDigital={order.isDigital}
               />
-              <OrderTrackingCard
-                status={order.fulfilmentStatus}
-                tracking={order.tracking}
-              />
+              {order.isDigital ? null : (
+                <OrderTrackingCard
+                  status={order.fulfilmentStatus}
+                  tracking={order.tracking}
+                />
+              )}
             </div>
 
             {hasCustomLine(order) ? (

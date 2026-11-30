@@ -191,3 +191,32 @@ describe("custom_quote_email", () => {
     );
   });
 });
+
+describe("policy pages", () => {
+  const policy = Array.from(
+    { length: 6 },
+    (_, index) =>
+      `Paragraph ${index + 1}. ${"Items can be returned within thirty days. ".repeat(10).trim()}`,
+  ).join("\n\n");
+
+  it.each([
+    "return_policy_body",
+    "return_policy_custom_items",
+    "order_policy_body",
+  ] as const)(
+    "accepts a full-length policy in %s and keeps its paragraph breaks",
+    (key) => {
+      expect(policy.length).toBeGreaterThan(1200);
+      expect(validateSiteContentValue(key, `  ${policy}\n`)).toEqual({
+        success: true,
+        value: policy,
+      });
+    },
+  );
+
+  it("leaves both policy bodies empty until the owner writes them", () => {
+    const content = resolveSiteContent([]);
+    expect(content.return_policy_body).toBe("");
+    expect(content.order_policy_body).toBe("");
+  });
+});

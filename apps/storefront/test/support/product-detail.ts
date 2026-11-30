@@ -63,6 +63,7 @@ export function makeProduct(
     customization: READY_MADE_PRODUCT,
     artworkMinDpi: 300,
     minOrderQuantity: 1,
+    isDigital: false,
     ...overrides,
   };
 }

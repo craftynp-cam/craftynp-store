@@ -30,8 +30,8 @@ conventions are in the root [AGENTS.md](../../AGENTS.md).
   fetch runs before a page's.
 - Catalog URLs are `/products`, `/{category}`, and `/{category}/{product}`.
   Literal top-level segments in `src/app` — `products`, `about`, `account`,
-  `auth`, `checkout`, `custom-quote`, `design`, `sign-in` — shadow the `/{category}` dynamic
-  route, so **a Medusa category cannot use one of those handles**, and each new
+  `auth`, `checkout`, `custom-quote`, `design`, `order-policy`,
+  `return-policy`, `sign-in` — shadow the `/{category}` dynamic route, so **a Medusa category cannot use one of those handles**, and each new
   top-level route claims one more.
 - Every page's `<main>` must carry `id="main-content"` and `tabIndex={-1}` —
   that is what the navbar's skip link targets.
@@ -87,7 +87,7 @@ conventions are in the root [AGENTS.md](../../AGENTS.md).
   carrying 401/403 (wrong publishable key), 404 on a core store route, or any
   5xx, is a misconfigured or down backend and is rethrown as
   `MedusaUnavailableError`. The catalogue pages (home, `/products`, `/about`,
-  category, product) catch it and render `<StoreUnavailable />`; the root
+  category, product) and the two policy pages catch it and render `<StoreUnavailable />`; the root
   layout catches its own nav and site-content calls; `app/sitemap.ts` lets it
   through as a 500. `/checkout`, `/checkout/confirmation` and
   `/account/addresses` also call a throwing helper but have no catch, and there
@@ -270,13 +270,16 @@ here knows that a product might have a size or a material.
   "How your order is made", "We make it by hand" and the turnaround note.
   Ready to ship shows neither. Its heading, first step title and body come from
   the `ready_to_ship_*` fields, the step's note is `ready_to_ship_dispatch_note`,
-  and the shipping step stays as it is. If the owner blanks the heading, title
+  and the shipping step stays as it is. **A digital product
+  (`ProductDetail.isDigital`) swaps the shipping step for "We email it to
+  you" and drops the dispatch note**, since nothing leaves the workshop. If the
+  owner blanks the heading, title
   or body, the panel falls back to that field's default through
   `siteContentDefault`, so a step is never empty. A blanked dispatch note is just
   left out, like the other notes. Steps are keyed by position, not by title,
   because the owner could type "It ships to you" as a title. The confirmation
-  page and email still show the turnaround note on every order; that is a
-  follow-up.
+  page and email still show the turnaround note on every order except an
+  all-digital one; that is a follow-up.
 - **The customization step is built by walking `CUSTOMIZATION_INPUTS`**, through
   `offeredInputLabels`, for the same reason the gate and the admin widget walk
   it: a new input added to the registry without a phrase here is a type error
@@ -724,6 +727,22 @@ footer. The backend half is in [apps/medusa/AGENTS.md](../medusa/AGENTS.md).
 - **The `company` input is a honeypot**, off-screen and `aria-hidden` with
   `tabIndex={-1}`. Do not turn it into a real field.
 
+## Policy pages
+
+`/return-policy` and `/order-policy` render the owner's `return_policy_*` and
+`order_policy_*` site-content fields through `toPolicyPage` in
+`src/lib/policy-content.ts`.
+
+- **An empty body unpublishes the page everywhere at once.** `toPolicyPage`
+  answers null, so the page 404s, `toPolicyLinks` drops its link from the
+  footer's bottom bar, and the sitemap leaves it out — all three read the same
+  function, so they cannot disagree. The custom-items section alone does not
+  publish the return policy.
+- **A blank line is a paragraph and a single newline is a line break.** The
+  body is split with `splitAboutParagraphs` and each paragraph renders with
+  `whitespace-pre-line`, so an owner's typed list survives without HTML or
+  Markdown.
+
 ## Design tokens
 
 Declared once in `src/app/globals.css`, which documents its own three-layer
@@ -927,6 +946,10 @@ category handle for nothing.
   stays medusa-free so client components can value-import it. Its maps are
   `satisfies Record<OrderStatus, …>`, so a new status is a compile error rather
   than a blank label — that is why they carry no test of their own.
+- **An all-digital order (`order.isDigital`) shows no shipping address,
+  turnaround or shipping-window note, or tracking card**, and its delivery card says the items
+  are sent by email. The shipping step needs no change for it: the one
+  `no_shipping` rate renders at `$0.00` through the same single-rate view.
 - **`OrderTrackingCard` must never build a tracking URL itself.**
   `carrierTrackingUrl` in `@craftynp/types` returns `null` for a carrier it has
   no template for, and the card falls back to the bare number. Guessing a URL is
@@ -1044,8 +1067,9 @@ tabs are not built yet — CNP-60 covers them.
 - **`alternates.canonical` and `openGraph.url` are set per page, never in
   `layout.tsx`.** Every page that does not override a layout value inherits it,
   so a canonical there would point `/checkout`, `/account` and every 404 at the
-  home page. The home, `/products`, `/about`, category and product pages spread
-  in `pageMetadata(path, image?)` from `src/lib/page-metadata.ts`.
+  home page. The home, `/products`, `/about`, `/custom-quote`, policy, category
+  and product pages spread in `pageMetadata(path, image?)` from
+  `src/lib/page-metadata.ts`.
 - **A page's `openGraph` replaces the layout's wholesale** — Next merges
   metadata one key deep — so `pageMetadata` re-supplies `siteName` and `type`.
   **Neither it nor the layout sets an og title or description, on purpose.**
@@ -1084,7 +1108,7 @@ tabs are not built yet — CNP-60 covers them.
 - **It lets `MedusaUnavailableError` through as a 500.** A crawler retries a
   500, whereas a 200 missing the catalogue advertises a shrunken site.
 - Composition is the pure `toSitemapEntries` in `src/lib/sitemap.ts`: the static
-  pages, the top-level categories `fetchNavCategories` returns (the only
+  pages, the published policy pages, the top-level categories `fetchNavCategories` returns (the only
   `/{category}` pages that resolve), and each product's `card.href`. It drops a
   product with no category (`//handle`) and any route in `DISALLOWED_PATHS`,
   which `robots.ts` shares. **Both match a reserved route as a whole segment**:

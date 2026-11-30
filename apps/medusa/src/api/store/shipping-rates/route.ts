@@ -1,10 +1,12 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+import { isAllDigital } from "@craftynp/types";
 import type { ShippingRateRequest } from "@craftynp/types";
 
 import { SITE_CONTENT_MODULE } from "../../../modules/site-content";
 import type SiteContentModuleService from "../../../modules/site-content/service";
 import {
+  digitalShippingRate,
   flatShippingRate,
   loadFlatShippingAmount,
 } from "../../../lib/flat-shipping";
@@ -23,11 +25,15 @@ export async function POST(
 
   const { data: variants } = await query.graph({
     entity: "variant",
-    fields: ["id"],
+    fields: ["id", "product.metadata"],
     filters: { id: variantIds },
   });
 
-  const knownIds = new Set((variants as { id: string }[]).map((v) => v.id));
+  const rows = variants as {
+    id: string;
+    product?: { metadata?: Record<string, unknown> | null } | null;
+  }[];
+  const knownIds = new Set(rows.map((v) => v.id));
   const unknownVariantIds = variantIds.filter((id) => !knownIds.has(id));
   if (unknownVariantIds.length > 0) {
     return res.status(400).json({
@@ -36,7 +42,10 @@ export async function POST(
     });
   }
 
-  const rate = flatShippingRate(await loadFlatShippingAmount(siteContent));
+  const productByVariant = new Map(rows.map((v) => [v.id, v.product]));
+  const rate = isAllDigital(variantIds.map((id) => productByVariant.get(id)))
+    ? digitalShippingRate()
+    : flatShippingRate(await loadFlatShippingAmount(siteContent));
 
   const quoteToken = signShippingQuote(
     {

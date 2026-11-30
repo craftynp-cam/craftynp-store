@@ -69,6 +69,30 @@ describe("ProcessPanel", () => {
     expect(screen.getByRole("region")).not.toHaveTextContent(/made to order/i);
   });
 
+  it("tells a digital product it arrives by email, with no dispatch or delivery window", () => {
+    render(
+      <ProcessPanel
+        customization={READY_MADE_PRODUCT}
+        content={content}
+        isDigital
+      />,
+    );
+
+    expect(stepTitles()).toEqual([
+      content.readyToShipStepTitle,
+      "We email it to you",
+    ]);
+    expect(screen.getByRole("region")).not.toHaveTextContent(
+      /ships|tracking|post/i,
+    );
+    expect(
+      screen.queryByText(content.readyToShipDispatchNote),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(content.shippingWindowNote),
+    ).not.toBeInTheDocument();
+  });
+
   it("falls back to the default wording when the owner blanks a ready-to-ship field", () => {
     render(
       <ProcessPanel

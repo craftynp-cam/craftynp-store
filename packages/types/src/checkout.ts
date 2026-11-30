@@ -108,6 +108,7 @@ export const CHECKOUT_LINE_REFUSAL_REASONS = {
     "unconfigured",
     "bad_dimensions",
   ],
+  unshippable: ["shipping_profile"],
 } as const;
 
 type LineRefusalReasons = typeof CHECKOUT_LINE_REFUSAL_REASONS;

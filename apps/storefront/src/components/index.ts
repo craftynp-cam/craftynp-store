@@ -5,6 +5,7 @@ export * from "./checkout";
 export * from "./catalog";
 export * from "./home";
 export * from "./nav";
+export * from "./policy";
 export * from "./product";
 export * from "./quote";
 export { StoreUnavailable } from "./store-unavailable";

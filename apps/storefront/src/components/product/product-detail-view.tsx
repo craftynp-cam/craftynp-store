@@ -160,6 +160,7 @@ function ProductConfigureView({
         <ProcessPanel
           customization={product.customization}
           content={processContent}
+          isDigital={product.isDigital}
         />
       </div>
     </div>

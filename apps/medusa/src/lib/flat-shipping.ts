@@ -1,9 +1,14 @@
-import { flatShippingAmount, siteContentDefault } from "@craftynp/types";
+import {
+  DIGITAL_SHIPPING_SERVICE_CODE,
+  flatShippingAmount,
+  siteContentDefault,
+} from "@craftynp/types";
 
 import type { NormalizedRate } from "../modules/shipstation/lib";
 
 export const FLAT_RATE_SERVICE_CODE = "flat_rate";
 export const FLAT_RATE_SHIPPING_OPTION_NAME = "Flat rate shipping";
+export const DIGITAL_SHIPPING_METHOD_NAME = "No shipping needed";
 
 type SiteContentReader = {
   listSiteContentEntries: (filters: {
@@ -29,6 +34,19 @@ export function flatShippingRate(amount: number): NormalizedRate {
     serviceName: "Flat rate shipping",
     serviceCode: FLAT_RATE_SERVICE_CODE,
     amount,
+    currencyCode: "usd",
+    deliveryDays: null,
+    estimatedDeliveryDate: null,
+  };
+}
+
+export function digitalShippingRate(): NormalizedRate {
+  return {
+    rateId: DIGITAL_SHIPPING_SERVICE_CODE,
+    carrierName: "No shipping",
+    serviceName: "No shipping needed — digital items",
+    serviceCode: DIGITAL_SHIPPING_SERVICE_CODE,
+    amount: 0,
     currencyCode: "usd",
     deliveryDays: null,
     estimatedDeliveryDate: null,

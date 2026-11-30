@@ -18,6 +18,7 @@ export type ProcessPanelContent = {
 export type ProcessPanelProps = {
   customization: ProductCustomization;
   content: ProcessPanelContent;
+  isDigital?: boolean;
 };
 
 type ProcessStep = {
@@ -45,6 +46,7 @@ function ownerCopy(value: string, key: SiteContentKey): string {
 function processSteps({
   customization,
   content,
+  isDigital = false,
 }: ProcessPanelProps): ProcessStep[] {
   const steps: ProcessStep[] = [];
 
@@ -74,15 +76,23 @@ function processSteps({
         "ready_to_ship_step_title",
       ),
       body: ownerCopy(content.readyToShipStepBody, "ready_to_ship_step_body"),
-      note: content.readyToShipDispatchNote,
+      note: isDigital ? "" : content.readyToShipDispatchNote,
     });
   }
 
-  steps.push({
-    title: "It ships to you",
-    body: "We pack it by hand and email you tracking the moment it leaves.",
-    note: content.shippingWindowNote,
-  });
+  steps.push(
+    isDigital
+      ? {
+          title: "We email it to you",
+          body: "It's a digital item, so it arrives in your inbox rather than in the mail.",
+          note: "",
+        }
+      : {
+          title: "It ships to you",
+          body: "We pack it by hand and email you tracking the moment it leaves.",
+          note: content.shippingWindowNote,
+        },
+  );
 
   return steps;
 }

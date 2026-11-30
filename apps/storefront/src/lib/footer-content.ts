@@ -18,11 +18,13 @@ function telHref(digits: string, raw: string): string {
 export function toFooterContact(content: SiteContent): FooterContact {
   const phone = content.contact_phone.trim();
   const email = content.contact_email.trim();
+  const hours = content.contact_hours.trim();
   const digits = phone.replace(/\D/g, "");
 
   return {
     phone:
       digits === "" ? null : { label: phone, href: telHref(digits, phone) },
     email: email === "" ? null : { label: email, href: `mailto:${email}` },
+    hours: hours === "" ? null : hours,
   };
 }

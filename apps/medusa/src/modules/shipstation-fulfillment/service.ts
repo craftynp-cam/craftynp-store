@@ -117,6 +117,15 @@ class ShipStationFulfillmentProviderService extends AbstractFulfillmentProviderS
     );
 
     if (verified.valid) {
+      if (verified.payload.svc !== shippingData.serviceCode) {
+        this.logger_.error(
+          `${SHIPPING_QUOTE_MISMATCH_LOG_TAG} reason=service_mismatch service=${shippingData.serviceCode} signed=${verified.payload.svc}`,
+        );
+        throw new Error(
+          `The shipping method ${shippingData.serviceCode} does not match its quote.`,
+        );
+      }
+
       return {
         calculated_amount: verified.payload.amt,
         is_calculated_price_tax_inclusive: false,

@@ -45,6 +45,7 @@ const ORDER: OrderConfirmation = {
     countryCode: "us",
   },
   isGuest: true,
+  isDigital: false,
 };
 
 function renderView(
@@ -95,6 +96,39 @@ describe("OrderConfirmationView", () => {
     });
 
     expect(screen.queryByText(/digital\s+proof/)).not.toBeInTheDocument();
+  });
+
+  it("talks about shipping and tracking only for an order that ships", () => {
+    const { unmount } = renderView({
+      order: { ...ORDER, fulfilmentStatus: "shipped" },
+    });
+    expect(screen.getByText(/tracking sent when it ships/)).toBeInTheDocument();
+    expect(screen.getByText("Shipping to")).toBeInTheDocument();
+    expect(
+      screen.getByText("Delivery takes another 2–5 business days."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Tracking" }),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderView({
+      order: {
+        ...ORDER,
+        fulfilmentStatus: "delivered",
+        shippingMethodName: "No shipping needed",
+        isDigital: true,
+      },
+    });
+    expect(screen.getByText(/sent to you by email/)).toBeInTheDocument();
+    expect(screen.queryByText(/tracking/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Shipping to")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Delivery takes another 2–5 business days."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Made to order in 3–5 business days."),
+    ).not.toBeInTheDocument();
   });
 
   it("still thanks the shopper when the order could not be loaded", () => {
