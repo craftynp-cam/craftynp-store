@@ -103,7 +103,7 @@ export function Footer({ categories, contact, policies }: FooterProps) {
                   ),
               )}
               {contact.hours && (
-                <li className="wrap-break-word text-off-white/80">
+                <li className="wrap-anywhere text-off-white/80">
                   {contact.hours}
                 </li>
               )}
