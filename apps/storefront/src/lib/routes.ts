@@ -24,6 +24,14 @@ export function accountAddressesHref(): string {
   return "/account/addresses";
 }
 
+export function returnPolicyHref(): string {
+  return "/return-policy";
+}
+
+export function orderPolicyHref(): string {
+  return "/order-policy";
+}
+
 export function checkoutHref(): string {
   return "/checkout";
 }

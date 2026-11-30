@@ -30,8 +30,8 @@ conventions are in the root [AGENTS.md](../../AGENTS.md).
   fetch runs before a page's.
 - Catalog URLs are `/products`, `/{category}`, and `/{category}/{product}`.
   Literal top-level segments in `src/app` — `products`, `about`, `account`,
-  `auth`, `checkout`, `custom-quote`, `design`, `sign-in` — shadow the `/{category}` dynamic
-  route, so **a Medusa category cannot use one of those handles**, and each new
+  `auth`, `checkout`, `custom-quote`, `design`, `order-policy`,
+  `return-policy`, `sign-in` — shadow the `/{category}` dynamic route, so **a Medusa category cannot use one of those handles**, and each new
   top-level route claims one more.
 - Every page's `<main>` must carry `id="main-content"` and `tabIndex={-1}` —
   that is what the navbar's skip link targets.
@@ -87,7 +87,7 @@ conventions are in the root [AGENTS.md](../../AGENTS.md).
   carrying 401/403 (wrong publishable key), 404 on a core store route, or any
   5xx, is a misconfigured or down backend and is rethrown as
   `MedusaUnavailableError`. The catalogue pages (home, `/products`, `/about`,
-  category, product) catch it and render `<StoreUnavailable />`; the root
+  category, product) and the two policy pages catch it and render `<StoreUnavailable />`; the root
   layout catches its own nav and site-content calls; `app/sitemap.ts` lets it
   through as a 500. `/checkout`, `/checkout/confirmation` and
   `/account/addresses` also call a throwing helper but have no catch, and there
@@ -724,6 +724,22 @@ footer. The backend half is in [apps/medusa/AGENTS.md](../medusa/AGENTS.md).
 - **The `company` input is a honeypot**, off-screen and `aria-hidden` with
   `tabIndex={-1}`. Do not turn it into a real field.
 
+## Policy pages
+
+`/return-policy` and `/order-policy` render the owner's `return_policy_*` and
+`order_policy_*` site-content fields through `toPolicyPage` in
+`src/lib/policy-content.ts`.
+
+- **An empty body unpublishes the page everywhere at once.** `toPolicyPage`
+  answers null, so the page 404s, `toPolicyLinks` drops its link from the
+  footer's bottom bar, and the sitemap leaves it out — all three read the same
+  function, so they cannot disagree. The custom-items section alone does not
+  publish the return policy.
+- **A blank line is a paragraph and a single newline is a line break.** The
+  body is split with `splitAboutParagraphs` and each paragraph renders with
+  `whitespace-pre-line`, so an owner's typed list survives without HTML or
+  Markdown.
+
 ## Design tokens
 
 Declared once in `src/app/globals.css`, which documents its own three-layer
@@ -1044,8 +1060,9 @@ tabs are not built yet — CNP-60 covers them.
 - **`alternates.canonical` and `openGraph.url` are set per page, never in
   `layout.tsx`.** Every page that does not override a layout value inherits it,
   so a canonical there would point `/checkout`, `/account` and every 404 at the
-  home page. The home, `/products`, `/about`, category and product pages spread
-  in `pageMetadata(path, image?)` from `src/lib/page-metadata.ts`.
+  home page. The home, `/products`, `/about`, `/custom-quote`, policy, category
+  and product pages spread in `pageMetadata(path, image?)` from
+  `src/lib/page-metadata.ts`.
 - **A page's `openGraph` replaces the layout's wholesale** — Next merges
   metadata one key deep — so `pageMetadata` re-supplies `siteName` and `type`.
   **Neither it nor the layout sets an og title or description, on purpose.**
@@ -1084,7 +1101,7 @@ tabs are not built yet — CNP-60 covers them.
 - **It lets `MedusaUnavailableError` through as a 500.** A crawler retries a
   500, whereas a 200 missing the catalogue advertises a shrunken site.
 - Composition is the pure `toSitemapEntries` in `src/lib/sitemap.ts`: the static
-  pages, the top-level categories `fetchNavCategories` returns (the only
+  pages, the published policy pages, the top-level categories `fetchNavCategories` returns (the only
   `/{category}` pages that resolve), and each product's `card.href`. It drops a
   product with no category (`//handle`) and any route in `DISALLOWED_PATHS`,
   which `robots.ts` shares. **Both match a reserved route as a whole segment**:

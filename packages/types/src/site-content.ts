@@ -411,9 +411,9 @@ export const SITE_CONTENT_FIELDS = [
     key: "return_policy_custom_items",
     type: "longText",
     group: "Return policy",
-    label: "Custom and personalised items",
+    label: "Custom and personalized items",
     description:
-      "Whether custom and personalised pieces can be returned. Shown under its own heading after the policy. Leave empty to leave the section out.",
+      "Whether custom and personalized pieces can be returned. Shown under its own heading after the policy. Leave empty to leave the section out.",
     defaultValue: "",
     maxLength: 4000,
   },

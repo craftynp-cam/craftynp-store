@@ -19,9 +19,12 @@ export type FooterContact = {
   email: FooterContactItem | null;
 };
 
+export type FooterLink = { name: string; href: string };
+
 type FooterProps = {
   categories: readonly NavCategory[];
   contact: FooterContact;
+  policies: readonly FooterLink[];
 };
 
 const socialIcons = {
@@ -38,7 +41,7 @@ const shopItemClassName = "mb-3 break-inside-avoid";
 const headingClassName =
   "font-display text-sm font-bold tracking-widest text-gold uppercase";
 
-export function Footer({ categories, contact }: FooterProps) {
+export function Footer({ categories, contact, policies }: FooterProps) {
   return (
     <footer className="bg-ink text-off-white">
       <Container className="py-14 lg:py-16">
@@ -113,6 +116,19 @@ export function Footer({ categories, contact }: FooterProps) {
           <p>
             © {new Date().getFullYear()} {SITE_NAME}. Made by hand.
           </p>
+          {policies.length > 0 && (
+            <nav aria-label="Policy links">
+              <ul className="flex flex-wrap gap-x-6 gap-y-2">
+                {policies.map((policy) => (
+                  <li key={policy.href}>
+                    <Link href={policy.href} className={linkClassName}>
+                      {policy.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
           <p>Secure checkout · Powered by Stripe</p>
         </div>
       </Container>
