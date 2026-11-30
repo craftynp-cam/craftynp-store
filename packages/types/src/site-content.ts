@@ -368,6 +368,16 @@ export const SITE_CONTENT_FIELDS = [
     maxLength: 120,
   },
   {
+    key: "contact_hours",
+    type: "text",
+    group: "Get in touch",
+    label: "Hours of operation",
+    description:
+      "One line shown in the site footer, for example Mon–Fri 9am–5pm ET · Sat by appointment. Leave empty to hide it.",
+    defaultValue: "",
+    maxLength: 120,
+  },
+  {
     key: "shipping_flat_rate",
     type: "money",
     group: "Shipping",
