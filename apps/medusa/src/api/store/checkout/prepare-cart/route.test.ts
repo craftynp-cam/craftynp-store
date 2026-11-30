@@ -191,7 +191,7 @@ type CartRow = {
   shipping_subtotal: number;
   tax_total: number;
   total: number;
-  shipping_methods?: { id: string }[];
+  shipping_methods?: { id: string; data?: Record<string, unknown> }[];
   payment_collection?: {
     id: string;
     amount: number;
@@ -1553,6 +1553,78 @@ describe("POST /store/checkout/prepare-cart digital items", () => {
     expect(data).toMatchObject({
       serviceCode: "usps_ground_advantage",
       amount: SHIPPING_AMOUNT,
+    });
+  });
+
+  describe("reusing a cart already on the no-shipping method", () => {
+    const items = [{ variantId: "variant_pdf", quantity: 1 }];
+
+    function storedNoShipping(overrides: {
+      postalCode?: string;
+      exp?: number;
+    }) {
+      return {
+        id: "sm_previous",
+        data: {
+          rateId: DIGITAL_SHIPPING_SERVICE_CODE,
+          serviceCode: DIGITAL_SHIPPING_SERVICE_CODE,
+          amount: 0,
+          quoteToken: signShippingQuote(
+            {
+              rid: DIGITAL_SHIPPING_SERVICE_CODE,
+              amt: 0,
+              cur: "usd",
+              svc: DIGITAL_SHIPPING_SERVICE_CODE,
+              car: "No shipping",
+              cs: cartSignature({
+                items,
+                postalCode: overrides.postalCode ?? ADDRESS.postalCode,
+                countryCode: ADDRESS.countryCode,
+              }),
+              exp: overrides.exp ?? Date.now() + 60_000,
+            },
+            SHIPPING_SECRET,
+          ),
+        },
+      };
+    }
+
+    function run(storedMethod: ReturnType<typeof storedNoShipping>) {
+      return buildHarness({
+        body: { ...noShippingBody(items), cartId: CART_ID },
+        before: cartRow({
+          items: [{ variant_id: "variant_pdf", quantity: 1 }],
+          shipping_methods: [storedMethod],
+        }),
+        variants: [{ id: "variant_pdf", metadata: DIGITAL }],
+      });
+    }
+
+    it("keeps the cart while its stored quote still holds", async () => {
+      const { req, res } = run(storedNoShipping({}));
+
+      await POST(req, res);
+
+      expect(mockUpdateCartRun).toHaveBeenCalledTimes(1);
+      expect(mockCreateCartRun).not.toHaveBeenCalled();
+    });
+
+    it("starts a fresh cart once the stored quote has expired", async () => {
+      const { req, res } = run(storedNoShipping({ exp: Date.now() - 1 }));
+
+      await POST(req, res);
+
+      expect(mockCreateCartRun).toHaveBeenCalledTimes(1);
+      expect(mockUpdateCartRun).not.toHaveBeenCalled();
+    });
+
+    it("starts a fresh cart once the postal code has changed", async () => {
+      const { req, res } = run(storedNoShipping({ postalCode: "10001" }));
+
+      await POST(req, res);
+
+      expect(mockCreateCartRun).toHaveBeenCalledTimes(1);
+      expect(mockUpdateCartRun).not.toHaveBeenCalled();
     });
   });
 });

@@ -12,6 +12,7 @@ import {
   DIGITAL_SHIPPING_SERVICE_CODE,
   formatCheckoutLineRefusals,
   isAllDigital,
+  isDigitalShippingMethod,
   lineItemDetails,
 } from "@craftynp/types";
 import type {
@@ -98,7 +99,27 @@ type CartWithItems = {
   id: string;
   completed_at?: string | Date | null;
   items?: CartItemRow[] | null;
+  shipping_methods?: ({ data?: unknown } | null)[] | null;
 };
+
+// A cart refresh re-prices the attached method from its own stored token, and
+// a no-shipping token is never re-priced, so reusing a cart whose stored one
+// no longer verifies throws inside updateCartWorkflow on every retry.
+function hasStaleNoShippingMethod(
+  cart: CartWithItems,
+  cartSignature: string,
+): boolean {
+  return (cart.shipping_methods ?? []).some((method) => {
+    if (!isDigitalShippingMethod(method?.data)) return false;
+    const token = (method?.data as { quoteToken?: unknown }).quoteToken;
+    return (
+      typeof token !== "string" ||
+      !verifyShippingQuote(token, process.env.SHIPPING_QUOTE_SECRET as string, {
+        cartSignature,
+      }).valid
+    );
+  });
+}
 
 // updateCartWorkflow cannot change line items, so anything that alters what
 // gets made has to force a fresh cart rather than be silently kept from the
@@ -515,7 +536,7 @@ export async function POST(
   if (cartId) {
     const { data: existingCarts } = await query.graph({
       entity: "cart",
-      fields: ["id", "completed_at", "items.*"],
+      fields: ["id", "completed_at", "items.*", "shipping_methods.data"],
       filters: { id: cartId },
     });
     const existingCart = existingCarts[0] as CartWithItems | undefined;
@@ -549,7 +570,9 @@ export async function POST(
         ? "completed"
         : storedItems !== requestedItems
           ? "items_changed"
-          : null;
+          : hasStaleNoShippingMethod(existingCart, shippingCartSig)
+            ? "shipping_quote_stale"
+            : null;
 
     if (reason === null && existingCart) {
       reusableCartId = existingCart.id;
