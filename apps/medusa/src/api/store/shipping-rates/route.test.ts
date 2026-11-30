@@ -1,3 +1,5 @@
+import { DIGITAL_SHIPPING_SERVICE_CODE } from "@craftynp/types";
+
 import {
   cartSignature,
   verifyShippingQuote,
@@ -14,17 +16,24 @@ const destination = {
 };
 const items = [{ variantId: "variant_1", quantity: 2 }];
 
-function run(storedFlatRate: string | null, knownVariantIds = ["variant_1"]) {
-  const graph = jest.fn(async () => ({
-    data: knownVariantIds.map((id) => ({ id })),
-  }));
+type Variant = { id: string; product?: { metadata: Record<string, unknown> } };
+
+const DIGITAL = { metadata: { digital: "true" } };
+const PHYSICAL = { metadata: {} };
+
+function run(
+  storedFlatRate: string | null,
+  knownVariants: Variant[] = [{ id: "variant_1", product: PHYSICAL }],
+  requestItems: unknown[] = items,
+) {
+  const graph = jest.fn(async () => ({ data: knownVariants }));
   const listSiteContentEntries = jest.fn(async () =>
     storedFlatRate == null
       ? []
       : [{ key: "shipping_flat_rate", value: storedFlatRate }],
   );
   const req = {
-    validatedBody: { destination, items },
+    validatedBody: { destination, items: requestItems },
     scope: {
       resolve: (key: string) =>
         key === "siteContent" ? { listSiteContentEntries } : { graph },
@@ -33,7 +42,33 @@ function run(storedFlatRate: string | null, knownVariantIds = ["variant_1"]) {
   const json = jest.fn();
   const res = { json, status: jest.fn(() => ({ json })) };
 
-  return POST(req, res as never).then(() => ({ json, res }));
+  return POST(req, res as never).then(() => ({ json, res, graph }));
+}
+
+type RateBody = {
+  rates: {
+    amount: number;
+    serviceCode: string;
+    serviceName: string;
+    quoteToken: string;
+  }[];
+};
+
+function ratesFrom(json: jest.Mock): RateBody["rates"] {
+  return (json.mock.calls[0] as [RateBody])[0].rates;
+}
+
+function signedFor(
+  token: string,
+  quoted: { variantId: string; quantity: number }[],
+) {
+  return verifyShippingQuote(token, SECRET, {
+    cartSignature: cartSignature({
+      items: quoted,
+      postalCode: destination.postalCode,
+      countryCode: destination.countryCode,
+    }),
+  });
 }
 
 describe("POST /store/shipping-rates", () => {
@@ -80,6 +115,94 @@ describe("POST /store/shipping-rates", () => {
     expect(json).toHaveBeenCalledWith({
       error: "unknown_variant",
       variantIds: ["variant_1"],
+    });
+  });
+
+  describe("digital items", () => {
+    const pdf = { variantId: "variant_pdf", quantity: 1 };
+    const mug = { variantId: "variant_mug", quantity: 2 };
+
+    it("offers one free no-shipping option when every item is digital", async () => {
+      const { json } = await run(
+        "12.50",
+        [
+          { id: "variant_pdf", product: DIGITAL },
+          { id: "variant_svg", product: DIGITAL },
+        ],
+        [pdf, { variantId: "variant_svg", quantity: 3 }],
+      );
+
+      const rates = ratesFrom(json);
+      expect(rates).toHaveLength(1);
+      expect(rates[0]).toMatchObject({
+        amount: 0,
+        serviceCode: DIGITAL_SHIPPING_SERVICE_CODE,
+      });
+      expect(rates[0]!.serviceName).toMatch(/no shipping needed/i);
+      expect(
+        signedFor(rates[0]!.quoteToken, [
+          pdf,
+          { variantId: "variant_svg", quantity: 3 },
+        ]),
+      ).toMatchObject({
+        valid: true,
+        payload: { amt: 0, svc: DIGITAL_SHIPPING_SERVICE_CODE },
+      });
+    });
+
+    it("charges the flat rate once for a mixed cart", async () => {
+      const { json } = await run(
+        "12.50",
+        [
+          { id: "variant_pdf", product: DIGITAL },
+          { id: "variant_mug", product: PHYSICAL },
+        ],
+        [pdf, mug],
+      );
+
+      const rates = ratesFrom(json);
+      expect(rates).toHaveLength(1);
+      expect(rates[0]).toMatchObject({
+        amount: 12.5,
+        serviceCode: "flat_rate",
+      });
+      expect(signedFor(rates[0]!.quoteToken, [pdf, mug])).toMatchObject({
+        valid: true,
+        payload: { amt: 12.5, svc: "flat_rate" },
+      });
+    });
+
+    it("charges the flat rate for a physical item the request calls digital", async () => {
+      const { json, graph } = await run(
+        "10.00",
+        [{ id: "variant_mug", product: PHYSICAL }],
+        [
+          {
+            ...mug,
+            digital: true,
+            isDigital: true,
+            metadata: { digital: "true" },
+          },
+        ],
+      );
+
+      const rates = ratesFrom(json);
+      expect(rates).toHaveLength(1);
+      expect(rates[0]).toMatchObject({ amount: 10, serviceCode: "flat_rate" });
+      expect(graph).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fields: expect.arrayContaining(["product.metadata"]),
+        }),
+      );
+    });
+
+    it("treats a variant whose product did not load as physical", async () => {
+      const { json } = await run("10.00", [{ id: "variant_pdf" }], [pdf]);
+
+      expect(ratesFrom(json)[0]).toMatchObject({
+        amount: 10,
+        serviceCode: "flat_rate",
+      });
     });
   });
 });

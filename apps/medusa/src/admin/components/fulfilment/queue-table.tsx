@@ -57,7 +57,9 @@ export const QueueTable = ({ orders, selectedOrderId, onSelect }: Props) => (
           <Table.Cell>{destinationLine(entry)}</Table.Cell>
           <Table.Cell>{itemCount(entry)}</Table.Cell>
           <Table.Cell>
-            {entry.derivedParcel ? (
+            {entry.isDigital ? (
+              <Badge color="green">Digital, no label</Badge>
+            ) : entry.derivedParcel ? (
               formatParcelSummary(entry.derivedParcel)
             ) : (
               <Badge color="orange">Needs a parcel</Badge>

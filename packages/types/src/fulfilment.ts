@@ -83,6 +83,7 @@ export const queueEntrySchema = z.object({
   items: z.array(queueItemSchema),
   derivedParcel: parcelOverrideSchema.nullable(),
   missingDimensions: z.array(z.string()),
+  isDigital: z.boolean(),
 });
 export type QueueEntry = z.infer<typeof queueEntrySchema>;
 

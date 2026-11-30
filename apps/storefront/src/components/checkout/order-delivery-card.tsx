@@ -4,12 +4,14 @@ export type OrderDeliveryCardProps = {
   shippingMethodName: string | null;
   turnaroundNote: string;
   shippingWindowNote: string;
+  isDigital?: boolean;
 };
 
 export function OrderDeliveryCard({
   shippingMethodName,
   turnaroundNote,
   shippingWindowNote,
+  isDigital = false,
 }: OrderDeliveryCardProps) {
   return (
     <section
@@ -24,16 +26,18 @@ export function OrderDeliveryCard({
       </h2>
 
       <div className="mt-3 space-y-1 text-foreground">
-        {turnaroundNote ? (
+        {turnaroundNote && !isDigital ? (
           <p className="font-medium">{turnaroundNote}</p>
         ) : null}
-        {shippingWindowNote ? (
+        {shippingWindowNote && !isDigital ? (
           <p className="text-foreground-muted">{shippingWindowNote}</p>
         ) : null}
         <p className="text-foreground-muted">
-          {shippingMethodName
-            ? `${shippingMethodName} · tracking sent when it ships`
-            : "Tracking is sent when it ships"}
+          {isDigital
+            ? "Digital items · sent to you by email, nothing to ship"
+            : shippingMethodName
+              ? `${shippingMethodName} · tracking sent when it ships`
+              : "Tracking is sent when it ships"}
         </p>
       </div>
     </section>

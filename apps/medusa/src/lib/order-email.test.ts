@@ -43,6 +43,14 @@ const ORDER: OrderConfirmation = {
     countryCode: "us",
   },
   isGuest: false,
+  isDigital: false,
+};
+
+const DIGITAL_ORDER: OrderConfirmation = {
+  ...ORDER,
+  shippingMethodName: "No shipping needed",
+  totals: { ...ORDER.totals, shipping: 0, total: 16.36 },
+  isDigital: true,
 };
 
 const NOTES = {
@@ -103,6 +111,26 @@ describe("orderConfirmationContent", () => {
   });
 });
 
+describe("orderConfirmationContent for an all-digital order", () => {
+  it("talks about postage and tracking only for an order that ships", () => {
+    const physical = orderConfirmationContent(ORDER, NOTES);
+    expect(physical.text).toMatch(/tracking sent when it ships/);
+    expect(physical.text).toMatch(/^SHIPPING TO$/m);
+    expect(physical.text).toMatch(/^Shipping: /m);
+    expect(physical.text).toContain(NOTES.shippingWindowNote);
+
+    const digital = orderConfirmationContent(DIGITAL_ORDER, NOTES);
+    for (const body of [digital.html, digital.text]) {
+      expect(body).not.toMatch(/tracking|SHIPPING TO|postage/i);
+      expect(body).not.toContain(NOTES.shippingWindowNote);
+      expect(body).toMatch(/by email/);
+      expect(body).not.toContain(NOTES.turnaroundNote);
+    }
+    expect(digital.text).not.toMatch(/^Shipping: /m);
+    expect(digital.text).toContain("Total paid: $16.36");
+  });
+});
+
 describe("orderShippedContent", () => {
   const SHIPMENT = {
     carrierName: "USPS",
@@ -129,5 +157,26 @@ describe("orderShippedContent", () => {
     expect(html).toContain(
       'href="https://thecraftynp.org/checkout/confirmation?order=order_01',
     );
+  });
+
+  it("tells a digital order it is complete without any tracking or postage", () => {
+    const physical = orderShippedContent(ORDER, SHIPMENT);
+    expect(physical.text).toMatch(/^TRACKING$/m);
+
+    const { subject, html, text } = orderShippedContent(DIGITAL_ORDER, {
+      carrierName: "the carrier",
+      trackingNumber: "",
+      trackingUrl: "",
+      shipDate: "Aug 1, 2026",
+    });
+
+    expect(subject).toBe("Order #CNP-9 is complete — The Crafty NP");
+    for (const body of [html, text]) {
+      expect(body).not.toMatch(
+        /tracking|carrier|on its way|SHIPPING TO|shipment|postage/i,
+      );
+      expect(body).toMatch(/by email/);
+      expect(body).toContain("Medusa Shorts");
+    }
   });
 });

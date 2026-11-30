@@ -183,6 +183,33 @@ describe("buildQueueEntries", () => {
     ]);
   });
 
+  it("marks a no-shipping order digital and asks it for no parcel", () => {
+    const [digital, physical] = buildQueueEntries(
+      ["order_digital", "order_1"],
+      [
+        {
+          ...order,
+          id: "order_digital",
+          items: [item({ variant_id: "variant_unmeasured" })],
+          shipping_methods: [{ data: { serviceCode: "no_shipping" } }],
+        },
+        {
+          ...order,
+          shipping_methods: [{ data: { serviceCode: "flat_rate" } }],
+        },
+      ],
+      variants,
+    );
+
+    expect(digital).toMatchObject({
+      isDigital: true,
+      derivedParcel: null,
+      missingDimensions: [],
+    });
+    expect(physical?.isDigital).toBe(false);
+    expect(physical?.derivedParcel?.weight).toBe(200);
+  });
+
   it("falls back to the email when there is no address to name the customer", () => {
     const [entry] = buildQueueEntries(
       ["order_1"],

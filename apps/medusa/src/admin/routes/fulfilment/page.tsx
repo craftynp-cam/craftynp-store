@@ -8,6 +8,7 @@ import { fetchQueue, queueQueryKey } from "../../lib/fulfilment-api";
 import { BalanceBadge } from "../../components/fulfilment/balance-badge";
 import { BatchPrintBar } from "../../components/fulfilment/batch-print-bar";
 import { QueueTable } from "../../components/fulfilment/queue-table";
+import { DigitalFulfilPanel } from "../../components/fulfilment/digital-fulfil-panel";
 import { RateAndBuyPanel } from "../../components/fulfilment/rate-and-buy-panel";
 
 const FulfilmentPage = () => {
@@ -162,13 +163,21 @@ const FulfilmentPage = () => {
           </div>
 
           <div className="px-6 py-4">
-            <RateAndBuyPanel
-              key={selected.orderId}
-              orderId={selected.orderId}
-              derivedParcel={selected.derivedParcel}
-              missingDimensions={selected.missingDimensions}
-              onBought={() => setSelectedOrderId(null)}
-            />
+            {selected.isDigital ? (
+              <DigitalFulfilPanel
+                key={selected.orderId}
+                orderId={selected.orderId}
+                onFulfilled={() => setSelectedOrderId(null)}
+              />
+            ) : (
+              <RateAndBuyPanel
+                key={selected.orderId}
+                orderId={selected.orderId}
+                derivedParcel={selected.derivedParcel}
+                missingDimensions={selected.missingDimensions}
+                onBought={() => setSelectedOrderId(null)}
+              />
+            )}
           </div>
         </Container>
       )}

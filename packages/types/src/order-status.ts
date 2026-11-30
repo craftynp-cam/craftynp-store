@@ -179,6 +179,7 @@ export const orderStatusDetailSchema = z.object({
   allowedTransitions: z.array(orderStatusSchema),
   tracking: orderTrackingSchema.nullable(),
   label: shipmentLabelSchema.nullable(),
+  isDigital: z.boolean(),
   history: z.array(orderStatusHistoryEntrySchema),
 });
 export type OrderStatusDetail = z.infer<typeof orderStatusDetailSchema>;

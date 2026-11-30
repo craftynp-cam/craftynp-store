@@ -429,6 +429,40 @@ plan, so those paths share one counter per client (see
   within `withinShippingTolerance` of the quoted amount, so an owner raising
   the rate mid-checkout blocks that cart rather than silently overcharging it.
   A token for any other service code is refused.
+- **An all-digital cart pays no shipping (CNP-108).** A product is digital
+  when `metadata.digital` is `"true"` (`isDigitalProduct` in `@craftynp/types`;
+  anything else, or no product at all, is physical), written by the Shipping
+  widget in `src/admin/widgets/product-digital.tsx`, which re-reads and
+  spreads the metadata like every other metadata widget. `/store/shipping-rates`
+  reads each variant's `product.metadata` and answers one `no_shipping` rate at
+  `$0` only when every item is digital (`isAllDigital`); a mixed cart pays the
+  flat rate once. The request never says what is digital — zod strips any such
+  field and the route would ignore it. The `$0` is re-checked three times
+  after the quote: `prepare-cart` refuses a `no_shipping` token whose products
+  are no longer all digital (`400 invalid_shipping_quote` reason
+  `not_digital`) and records the **signed** `rid`/`svc` on the shipping method,
+  not the request's; `calculatePrice` refuses method data naming a different
+  service from its signed quote and never re-prices an unverifiable
+  `no_shipping` quote; and `src/workflows/hooks/validate-digital-shipping.ts`
+  re-reads the products on `completeCartWorkflow`'s `validate` hook, so the
+  Stripe-webhook placement path is covered as well as `/checkout/complete`.
+  An order is digital when its shipping method's `data.serviceCode` is
+  `no_shipping` (`isDigitalOrder` in `src/lib/digital-shipping.ts`); it still
+  uses the `Flat rate shipping` option, so the confirmation renames it.
+- **A line must sit in the flat-rate option's shipping profile, and
+  `prepare-cart` says so before any cart exists.** Medusa prices a method over
+  only the items in its option's profile, and `validateShippingStep` refuses at
+  completion any item whose profile no method covers. So a product in another
+  profile fails every cart at completion. A digital product with no profile
+  fails the `no_shipping` quote, because `calculatePrice` sees an empty cart
+  and the signature never matches. `prepare-cart` refuses both as a line
+  refusal, `400 unshippable` reason `shipping_profile`, naming the line, and
+  logs `[checkout:unshippable]` with the product id. It never falls back to
+  the flat rate. A physical product with no profile is left alone: Medusa
+  marks it `requires_shipping` only through its inventory, and the flat-rate
+  re-price already covers it. **The admin's create form marks the profile
+  optional**, so this is easy to reach. The Shipping widget warns on a digital
+  product that has none.
 - **`ShipStationModuleService.getUspsRates` (the `/v2/rates/estimate` call) is
   unused while checkout is flat-rate**, kept so live rates can return. Its
   response is not purchasable and excludes surcharges; `/v2/rates` is the
@@ -591,7 +625,12 @@ groups }` and `StoreGetProductsParams` has no `quantity`, so a product payload
   area price as well as the variant and quantity: every custom size shares one
   `Custom` variant, so the dimensions are the only thing that distinguishes an
   8″ × 10″ line from a 12″ × 16″ one, and a rate the owner has edited since
-  makes the frozen `unit_price` stale. Non-area lines deliberately leave the
+  makes the frozen `unit_price` stale. It also falls through
+  (`reason=shipping_quote_stale`) when the cart's stored `no_shipping` method
+  no longer verifies against the new signature: the address changed, or the
+  token expired. The refresh inside `updateCartWorkflow` re-prices that stored
+  method, and a `no_shipping` quote is never re-priced, so reusing that cart
+  throws on every retry. Non-area lines deliberately leave the
   price out of the comparison — Medusa prices and refreshes those itself, so
   including it would report a change the shopper never made.
   **The reuse and fresh branches both need a test that asserts which workflow
@@ -1054,6 +1093,17 @@ the storefront types against the same contract.
 - **The order is associated by an indexed unique `order_id` column, not a module
   link.** The tracking webhook arrives knowing only a tracking number, so it
   reaches the order in one in-module query. This repo still has no `defineLink`.
+- **An all-digital order is fulfilled without a label.** The order widget
+  and the fulfilment page show `DigitalFulfilPanel` instead of rate and buy,
+  and `POST /admin/orders/:id/fulfil-digital` runs `fulfilDigitalOrderWorkflow`:
+  it refuses an order that is not digital, not `packing`, or already has a
+  shipment, then creates the fulfillment and a label-less
+  `createOrderShipmentWorkflow` shipment (which sends the shipped email) and
+  moves the order `packing → shipped → delivered`. It holds the Locking
+  module's `order-fulfilment:<orderId>` lock throughout, because the status
+  check takes no lock of its own: two concurrent runs both passed it and
+  created two fulfillments before the lock was added. Delivery of the files
+  themselves is manual — the owner emails them.
 - **Never poll ShipStation for delivery progress.** It arrives on the `track`
   webhook. Polling on a timer is the usual way to exhaust the rate limit, and
   CNP-65 rules it out explicitly.
@@ -1077,6 +1127,13 @@ the storefront types against the same contract.
 Transactional email runs through `@medusajs/notification` with a custom Resend
 provider in `src/modules/notification-resend`, fired by subscribers on
 `order.placed` and `shipment.created`.
+
+- **An all-digital order's emails say nothing about shipping.** For an order
+  whose `isDigital` is true, the confirmation drops the shipping row, the
+  shipping address, the turnaround and shipping-window notes and the tracking
+  line, and the
+  shipped email becomes "Order … is complete" with no tracking, carrier or
+  address blocks.
 
 - **The email HTML is built in `order-email.ts`, not sent through a
   Resend-hosted template — this reverses an earlier decision.** Resend's REST

@@ -26,6 +26,8 @@ jest.mock("@medusajs/medusa/core-flows", () => ({
   createPaymentSessionsWorkflow: () => ({ run: mockCreatePaymentSessionsRun }),
 }));
 
+import { DIGITAL_SHIPPING_SERVICE_CODE } from "@craftynp/types";
+
 import { POST } from "./route";
 
 const SHIPPING_SECRET = "shipping-secret";
@@ -189,7 +191,7 @@ type CartRow = {
   shipping_subtotal: number;
   tax_total: number;
   total: number;
-  shipping_methods?: { id: string }[];
+  shipping_methods?: { id: string; data?: Record<string, unknown> }[];
   payment_collection?: {
     id: string;
     amount: number;
@@ -245,6 +247,11 @@ function buildHarness(options: {
   optionValues?: OptionValueRow[];
   ledger?: ArtworkAssetRow[] | Error;
   pricingError?: Error;
+  variants?: {
+    id: string;
+    metadata: Record<string, unknown>;
+    profileId?: string | null;
+  }[];
 }): Harness {
   let mutated = false;
   const ledger = options.ledger ?? [ledgerRow()];
@@ -281,15 +288,34 @@ function buildHarness(options: {
         };
       }
       if (entity === "shipping_option") {
-        return { data: [{ id: "so_01" }] };
+        return { data: [{ id: "so_01", shipping_profile_id: "sp_default" }] };
       }
       if (entity === "variant") {
         if (context && options.pricingError) throw options.pricingError;
+        if (options.variants) {
+          return {
+            data: options.variants.map((variant) => ({
+              id: variant.id,
+              product: {
+                id: `prod_${variant.id}`,
+                metadata: variant.metadata,
+                product_options: [],
+                shipping_profile:
+                  variant.profileId === null
+                    ? null
+                    : { id: variant.profileId ?? "sp_default" },
+              },
+              options: [],
+            })),
+          };
+        }
         return {
           data: [
             {
               id: "variant_01",
               product: {
+                id: "prod_01",
+                shipping_profile: { id: "sp_default" },
                 metadata: options.productMetadata ?? AREA_METADATA,
                 categories: [{ metadata: { artwork_min_dpi: "300" } }],
                 product_options: (options.optionValues ?? []).map(
@@ -1405,6 +1431,284 @@ describe("POST /store/checkout/prepare-cart customization", () => {
     expect(input.items[1].metadata.customization).toEqual({
       artwork: ARTWORK,
       customText: { value: "Max" },
+    });
+  });
+});
+
+describe("POST /store/checkout/prepare-cart digital items", () => {
+  const DIGITAL = { digital: "true" };
+  const PHYSICAL = {};
+
+  function noShippingBody(
+    items: { variantId: string; quantity: number }[],
+    serviceCode = DIGITAL_SHIPPING_SERVICE_CODE,
+  ) {
+    const shippingQuoteToken = signShippingQuote(
+      {
+        rid: DIGITAL_SHIPPING_SERVICE_CODE,
+        amt: 0,
+        cur: "usd",
+        svc: DIGITAL_SHIPPING_SERVICE_CODE,
+        car: "No shipping",
+        cs: cartSignature({
+          items,
+          postalCode: ADDRESS.postalCode,
+          countryCode: ADDRESS.countryCode,
+        }),
+        exp: Date.now() + 60_000,
+      },
+      SHIPPING_SECRET,
+    );
+    const taxQuoteToken = signTaxQuote(
+      {
+        cid: "taxcalc_01",
+        amt: 0.5,
+        cur: "usd",
+        ts: taxSignature({
+          items,
+          postalCode: ADDRESS.postalCode,
+          countryCode: ADDRESS.countryCode,
+          state: ADDRESS.state,
+          city: ADDRESS.city,
+          shippingAmount: 0,
+        }),
+        exp: Date.now() + 60_000,
+      },
+      TAX_SECRET,
+    );
+
+    return buildBody({
+      items,
+      shippingRateId: DIGITAL_SHIPPING_SERVICE_CODE,
+      shippingServiceCode: serviceCode,
+      shippingQuoteToken,
+      taxQuoteToken,
+    });
+  }
+
+  it("attaches the no-shipping quote at no charge when every item is digital", async () => {
+    const items = [
+      { variantId: "variant_pdf", quantity: 1 },
+      { variantId: "variant_svg", quantity: 1 },
+    ];
+    const body = noShippingBody(items);
+    const { req, res, status } = buildHarness({
+      body,
+      before: null,
+      variants: [
+        { id: "variant_pdf", metadata: DIGITAL },
+        { id: "variant_svg", metadata: DIGITAL },
+      ],
+    });
+
+    await POST(req, res);
+
+    expect(status).not.toHaveBeenCalled();
+    expect(mockAddShippingMethodRun).toHaveBeenCalledWith({
+      input: {
+        cart_id: CART_ID,
+        options: [
+          {
+            id: "so_01",
+            data: {
+              rateId: DIGITAL_SHIPPING_SERVICE_CODE,
+              serviceCode: DIGITAL_SHIPPING_SERVICE_CODE,
+              quoteToken: body.shippingQuoteToken,
+              amount: 0,
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  it("refuses a no-shipping quote once one of its products is no longer digital", async () => {
+    const items = [
+      { variantId: "variant_pdf", quantity: 1 },
+      { variantId: "variant_mug", quantity: 1 },
+    ];
+    const { req, res, status, json } = buildHarness({
+      body: noShippingBody(items),
+      before: null,
+      variants: [
+        { id: "variant_pdf", metadata: DIGITAL },
+        { id: "variant_mug", metadata: PHYSICAL },
+      ],
+    });
+
+    await POST(req, res);
+
+    expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: "invalid_shipping_quote",
+        reason: "not_digital",
+        message: "invalid_shipping_quote:not_digital",
+      }),
+    );
+    expect(mockCreateCartRun).not.toHaveBeenCalled();
+    expect(mockAddShippingMethodRun).not.toHaveBeenCalled();
+  });
+
+  it("records the signed service, not the one the request names", async () => {
+    const body = buildBody({
+      shippingServiceCode: DIGITAL_SHIPPING_SERVICE_CODE,
+    });
+    const { req, res } = buildHarness({
+      body,
+      before: null,
+      variants: [{ id: "variant_01", metadata: PHYSICAL }],
+    });
+
+    await POST(req, res);
+
+    const data =
+      mockAddShippingMethodRun.mock.calls[0]?.[0]?.input.options[0].data;
+    expect(data).toMatchObject({
+      serviceCode: "usps_ground_advantage",
+      amount: SHIPPING_AMOUNT,
+    });
+  });
+
+  describe("reusing a cart already on the no-shipping method", () => {
+    const items = [{ variantId: "variant_pdf", quantity: 1 }];
+
+    function storedNoShipping(overrides: {
+      postalCode?: string;
+      exp?: number;
+    }) {
+      return {
+        id: "sm_previous",
+        data: {
+          rateId: DIGITAL_SHIPPING_SERVICE_CODE,
+          serviceCode: DIGITAL_SHIPPING_SERVICE_CODE,
+          amount: 0,
+          quoteToken: signShippingQuote(
+            {
+              rid: DIGITAL_SHIPPING_SERVICE_CODE,
+              amt: 0,
+              cur: "usd",
+              svc: DIGITAL_SHIPPING_SERVICE_CODE,
+              car: "No shipping",
+              cs: cartSignature({
+                items,
+                postalCode: overrides.postalCode ?? ADDRESS.postalCode,
+                countryCode: ADDRESS.countryCode,
+              }),
+              exp: overrides.exp ?? Date.now() + 60_000,
+            },
+            SHIPPING_SECRET,
+          ),
+        },
+      };
+    }
+
+    function run(storedMethod: ReturnType<typeof storedNoShipping>) {
+      return buildHarness({
+        body: { ...noShippingBody(items), cartId: CART_ID },
+        before: cartRow({
+          items: [{ variant_id: "variant_pdf", quantity: 1 }],
+          shipping_methods: [storedMethod],
+        }),
+        variants: [{ id: "variant_pdf", metadata: DIGITAL }],
+      });
+    }
+
+    it("keeps the cart while its stored quote still holds", async () => {
+      const { req, res } = run(storedNoShipping({}));
+
+      await POST(req, res);
+
+      expect(mockUpdateCartRun).toHaveBeenCalledTimes(1);
+      expect(mockCreateCartRun).not.toHaveBeenCalled();
+    });
+
+    it("starts a fresh cart once the stored quote has expired", async () => {
+      const { req, res } = run(storedNoShipping({ exp: Date.now() - 1 }));
+
+      await POST(req, res);
+
+      expect(mockCreateCartRun).toHaveBeenCalledTimes(1);
+      expect(mockUpdateCartRun).not.toHaveBeenCalled();
+    });
+
+    it("starts a fresh cart once the postal code has changed", async () => {
+      const { req, res } = run(storedNoShipping({ postalCode: "10001" }));
+
+      await POST(req, res);
+
+      expect(mockCreateCartRun).toHaveBeenCalledTimes(1);
+      expect(mockUpdateCartRun).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a product outside the flat-rate option's shipping profile", () => {
+    it("names a digital line whose product has no shipping profile", async () => {
+      const items = [{ variantId: "variant_pdf", quantity: 1 }];
+      const { req, res, status, json } = buildHarness({
+        body: noShippingBody(items),
+        before: null,
+        variants: [{ id: "variant_pdf", metadata: DIGITAL, profileId: null }],
+      });
+
+      await POST(req, res);
+
+      expect(status).toHaveBeenCalledWith(400);
+      expect(json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: "unshippable",
+          reason: "shipping_profile",
+          line: 0,
+          message: "unshippable:shipping_profile@0",
+        }),
+      );
+      expect(mockCreateCartRun).not.toHaveBeenCalled();
+      expect(mockAddShippingMethodRun).not.toHaveBeenCalled();
+    });
+
+    it("names a line whose product sits in another shipping profile", async () => {
+      const items = [
+        { variantId: "variant_mug", quantity: 1 },
+        { variantId: "variant_poster", quantity: 1 },
+      ];
+      const { req, res, status, json } = buildHarness({
+        body: buildBody({ items }),
+        before: null,
+        variants: [
+          { id: "variant_mug", metadata: PHYSICAL },
+          {
+            id: "variant_poster",
+            metadata: PHYSICAL,
+            profileId: "sp_oversize",
+          },
+        ],
+      });
+
+      await POST(req, res);
+
+      expect(status).toHaveBeenCalledWith(400);
+      expect(json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: "unshippable",
+          lines: [
+            { error: "unshippable", reason: "shipping_profile", line: 1 },
+          ],
+        }),
+      );
+      expect(mockCreateCartRun).not.toHaveBeenCalled();
+    });
+
+    it("leaves a flat-rate line with no shipping profile to Medusa", async () => {
+      const { req, res, status } = buildHarness({
+        body: buildBody(),
+        before: null,
+        variants: [{ id: "variant_01", metadata: PHYSICAL, profileId: null }],
+      });
+
+      await POST(req, res);
+
+      expect(status).not.toHaveBeenCalled();
+      expect(mockCreateCartRun).toHaveBeenCalledTimes(1);
     });
   });
 });

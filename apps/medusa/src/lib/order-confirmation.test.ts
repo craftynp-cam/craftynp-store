@@ -35,6 +35,34 @@ describe("toOrderConfirmation", () => {
     expect(result.placedAt).toBe("2026-07-30T12:00:00.000Z");
   });
 
+  it("marks an order placed on the no-shipping method as digital and names it so", () => {
+    const result = toOrderConfirmation({
+      ...BASE_ROW,
+      shipping_subtotal: 0,
+      shipping_methods: [
+        {
+          name: "Flat rate shipping",
+          data: { serviceCode: "no_shipping", amount: 0 },
+        },
+      ],
+    });
+
+    expect(result.isDigital).toBe(true);
+    expect(result.shippingMethodName).toBe("No shipping needed");
+  });
+
+  it("keeps a flat-rate order physical", () => {
+    const result = toOrderConfirmation({
+      ...BASE_ROW,
+      shipping_methods: [
+        { name: "Flat rate shipping", data: { serviceCode: "flat_rate" } },
+      ],
+    });
+
+    expect(result.isDigital).toBe(false);
+    expect(result.shippingMethodName).toBe("Flat rate shipping");
+  });
+
   it("coerces every shape Medusa's BigNumber money fields arrive in", () => {
     // query.graph hands back BigNumber instances (numeric_); the same fields
     // arrive as a { value, precision } wrapper or a numeric string elsewhere.

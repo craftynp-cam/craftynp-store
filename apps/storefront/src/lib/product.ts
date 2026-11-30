@@ -1,6 +1,7 @@
 import { cache } from "react";
 
 import {
+  isDigitalProduct,
   readOptionValueHeightInches,
   readOptionValueWidthInches,
   resolveArtworkMinDpi,
@@ -107,6 +108,7 @@ export type ProductDetail = {
   customization: ProductCustomization;
   artworkMinDpi: number;
   minOrderQuantity: number;
+  isDigital: boolean;
 };
 
 const SUB_LABEL_KEYS = ["subLabel", "sub_label"] as const;
@@ -203,6 +205,7 @@ export function toProductDetail(
     customization: resolveProductCustomization(product.metadata),
     artworkMinDpi: resolveArtworkMinDpi(product.categories),
     minOrderQuantity: resolveMinOrderQuantity(product.metadata),
+    isDigital: isDigitalProduct(product.metadata),
   };
 }
 

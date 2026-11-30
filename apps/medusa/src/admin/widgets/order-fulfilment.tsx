@@ -23,6 +23,7 @@ import {
   type OrderStatusResponse,
 } from "../lib/fulfilment-api";
 import { printPdf } from "../lib/print-pdf";
+import { DigitalFulfilPanel } from "../components/fulfilment/digital-fulfil-panel";
 import { RateAndBuyPanel } from "../components/fulfilment/rate-and-buy-panel";
 import { VoidLabelButton } from "../components/fulfilment/void-label-button";
 
@@ -111,7 +112,7 @@ const OrderFulfilmentWidget = ({
     );
   }
 
-  const { status, allowedTransitions, tracking, label, history } =
+  const { status, allowedTransitions, tracking, label, history, isDigital } =
     data.orderStatus;
   const busy = transition.isPending;
 
@@ -213,11 +214,15 @@ const OrderFulfilmentWidget = ({
       ) : (
         status === "packing" && (
           <div className="px-6 py-4">
-            <RateAndBuyPanel
-              orderId={order.id}
-              derivedParcel={null}
-              missingDimensions={[]}
-            />
+            {isDigital ? (
+              <DigitalFulfilPanel orderId={order.id} />
+            ) : (
+              <RateAndBuyPanel
+                orderId={order.id}
+                derivedParcel={null}
+                missingDimensions={[]}
+              />
+            )}
           </div>
         )
       )}

@@ -270,13 +270,16 @@ here knows that a product might have a size or a material.
   "How your order is made", "We make it by hand" and the turnaround note.
   Ready to ship shows neither. Its heading, first step title and body come from
   the `ready_to_ship_*` fields, the step's note is `ready_to_ship_dispatch_note`,
-  and the shipping step stays as it is. If the owner blanks the heading, title
+  and the shipping step stays as it is. **A digital product
+  (`ProductDetail.isDigital`) swaps the shipping step for "We email it to
+  you" and drops the dispatch note**, since nothing leaves the workshop. If the
+  owner blanks the heading, title
   or body, the panel falls back to that field's default through
   `siteContentDefault`, so a step is never empty. A blanked dispatch note is just
   left out, like the other notes. Steps are keyed by position, not by title,
   because the owner could type "It ships to you" as a title. The confirmation
-  page and email still show the turnaround note on every order; that is a
-  follow-up.
+  page and email still show the turnaround note on every order except an
+  all-digital one; that is a follow-up.
 - **The customization step is built by walking `CUSTOMIZATION_INPUTS`**, through
   `offeredInputLabels`, for the same reason the gate and the admin widget walk
   it: a new input added to the registry without a phrase here is a type error
@@ -927,6 +930,10 @@ category handle for nothing.
   stays medusa-free so client components can value-import it. Its maps are
   `satisfies Record<OrderStatus, …>`, so a new status is a compile error rather
   than a blank label — that is why they carry no test of their own.
+- **An all-digital order (`order.isDigital`) shows no shipping address,
+  turnaround or shipping-window note, or tracking card**, and its delivery card says the items
+  are sent by email. The shipping step needs no change for it: the one
+  `no_shipping` rate renders at `$0.00` through the same single-rate view.
 - **`OrderTrackingCard` must never build a tracking URL itself.**
   `carrierTrackingUrl` in `@craftynp/types` returns `null` for a carrier it has
   no template for, and the card falls back to the bare number. Guessing a URL is

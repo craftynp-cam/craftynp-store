@@ -77,6 +77,15 @@ export function voidLabel(orderId: string): Promise<VoidLabelResponse> {
   );
 }
 
+export function fulfilDigitalOrder(
+  orderId: string,
+): Promise<OrderStatusResponse> {
+  return sdk.client.fetch<OrderStatusResponse>(
+    `/admin/orders/${orderId}/fulfil-digital`,
+    { method: "POST", body: {} },
+  );
+}
+
 export function labelPdfPath(orderId: string): string {
   return `/admin/fulfilment/labels/${orderId}`;
 }

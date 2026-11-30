@@ -47,6 +47,7 @@ export const orderConfirmationSchema = z.object({
   totals: checkoutTotalsSchema,
   shippingAddress: orderAddressSchema.nullable(),
   isGuest: z.boolean(),
+  isDigital: z.boolean(),
 });
 export type OrderConfirmation = z.infer<typeof orderConfirmationSchema>;
 

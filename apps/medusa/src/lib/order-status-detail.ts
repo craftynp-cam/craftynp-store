@@ -1,3 +1,4 @@
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { allowedTransitions, carrierTrackingUrl } from "@craftynp/types";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import type {
@@ -12,6 +13,7 @@ import type { ShipmentLabel } from "@craftynp/types";
 
 import { ORDER_STATUS_MODULE } from "../modules/order-status";
 import type OrderStatusModuleService from "../modules/order-status/service";
+import { isDigitalOrder } from "./digital-shipping";
 import { toNullableAmount } from "./money";
 
 function toIso(value: Date | string | null | undefined): string | null {
@@ -72,6 +74,16 @@ export async function loadOrderStatusDetail(
   const tracking = await loadOrderTracking(scope, orderId);
   const label = await loadShipmentLabel(scope, orderId);
 
+  const { data: orders } = await scope
+    .resolve(ContainerRegistrationKeys.QUERY)
+    .graph({
+      entity: "order",
+      fields: ["id", "shipping_methods.data"],
+      filters: { id: orderId },
+    });
+  const order = orders[0] as
+    { shipping_methods?: { data?: unknown }[] | null } | undefined;
+
   const history: OrderStatusHistoryEntry[] = rows.map((row) => ({
     id: row.id,
     fromStatus: (row.from_status as OrderStatus | null) ?? null,
@@ -88,6 +100,7 @@ export async function loadOrderStatusDetail(
     allowedTransitions: [...allowedTransitions(status)],
     tracking,
     label,
+    isDigital: order ? isDigitalOrder(order) : false,
     history,
   };
 }

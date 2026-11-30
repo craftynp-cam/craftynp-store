@@ -1,5 +1,6 @@
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import type { MedusaContainer } from "@medusajs/framework/types";
+import { isDigitalShippingMethod } from "@craftynp/types";
 import type {
   CheckoutLineItemDetail,
   OrderAddress,
@@ -11,6 +12,7 @@ import type {
 
 import { ORDER_STATUS_MODULE } from "../modules/order-status";
 import type OrderStatusModuleService from "../modules/order-status/service";
+import { DIGITAL_SHIPPING_METHOD_NAME } from "./flat-shipping";
 import { toAmount } from "./money";
 import { loadOrderTracking } from "./order-status-detail";
 
@@ -56,7 +58,7 @@ type OrderRow = {
   total: BigNumberish;
   items?: OrderItemRow[] | null;
   shipping_address?: OrderAddressRow | null;
-  shipping_methods?: { name: string | null }[] | null;
+  shipping_methods?: { name: string | null; data?: unknown }[] | null;
 };
 
 type OrderItemRow = {
@@ -142,6 +144,8 @@ export function toOrderConfirmation(
   },
 ): OrderConfirmation {
   const createdAt = row.created_at ? new Date(row.created_at) : null;
+  const method = row.shipping_methods?.[0];
+  const isDigital = isDigitalShippingMethod(method?.data);
 
   return {
     orderId: row.id,
@@ -154,7 +158,9 @@ export function toOrderConfirmation(
     status: row.status ?? "",
     fulfilmentStatus: fulfilment.fulfilmentStatus,
     tracking: fulfilment.tracking,
-    shippingMethodName: row.shipping_methods?.[0]?.name ?? null,
+    shippingMethodName: isDigital
+      ? DIGITAL_SHIPPING_METHOD_NAME
+      : (method?.name ?? null),
     lines: (row.items ?? []).map(toLine),
     totals: {
       subtotal: toAmount(row.item_subtotal),
@@ -165,6 +171,7 @@ export function toOrderConfirmation(
     },
     shippingAddress: toAddress(row.shipping_address),
     isGuest: row.customer_id == null,
+    isDigital,
   };
 }
 
